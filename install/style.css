@@ -32,6 +32,8 @@ h2 {
 ul {
   list-style-type: none;
   padding: 0;
+  overflow: auto;
+  max-height: 500px;
 }
 li {
   border-bottom: 1px dashed #ddd;
