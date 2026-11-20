@@ -20,9 +20,14 @@ use Gcms\Ai\Response;
  *
  * API reference: https://docs.anthropic.com/en/api/messages
  *
- * Available models (as of 2026):
- *   claude-opus-4-5, claude-sonnet-4-5, claude-haiku-3-5
- *   claude-opus-4, claude-sonnet-4, claude-haiku-3
+ * Models (2026-11): claude-opus-5-5 (default), claude-sonnet-5-5, claude-haiku-5-5, claude-fable-5-2
+ *
+ * Current models reject sampling parameters (temperature/top_p/top_k → HTTP 400), so none is sent.
+ * Thinking is adaptive and on by default; depth is set with the "effort" option
+ * (low | medium | high | xhigh | max → output_config.effort). Responses may carry thinking blocks —
+ * only text blocks become Response::$content. stop_reason "refusal" becomes an error response.
+ * Opus 5.5 / Opus 5 / Sonnet 5.5 / Fable 5.2 / Fable 5.1 / Mythos 5.2 requests opt into server-side refusal fallbacks
+ * (beta server-side-fallback-2026-07-01, fallbacks: "default").
  *
  * @author Goragod Wiriya <admin@goragod.com>
  *
@@ -42,7 +47,7 @@ class Claude extends \Gcms\Ai\Driver
      *
      * @var string
      */
-    protected $model = 'claude-haiku-3-5';
+    protected $model = 'claude-opus-5-5';
 
     /**
      * Anthropic API version header value
@@ -52,13 +57,18 @@ class Claude extends \Gcms\Ai\Driver
     protected $anthropicVersion = '2023-06-01';
 
     /**
+     * Models that accept server-side refusal fallbacks (fallbacks: "default" with beta server-side-fallback-2026-07-01)
+     */
+    const FALLBACK_MODELS = ['claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'claude-fable-5-1', 'claude-mythos-5-2'];
+
+    /**
      * Send a chat completion request to the Claude API.
      *
      * The system prompt must NOT appear in the messages array for Claude;
      * it is extracted and sent as a top-level field instead.
      *
      * Supported extra options:
-     *   model, max_tokens, temperature, system (system prompt string)
+     *   model, max_tokens, effort, system (system prompt string) — temperature is not sent (current models reject it)
      *
      * @param array $messages OpenAI-format messages array
      * @param array $options  Per-call overrides
@@ -85,7 +95,6 @@ class Claude extends \Gcms\Ai\Driver
     {
         $model = isset($options['model']) && $options['model'] !== '' ? $options['model'] : $this->model;
         $maxTokens = isset($options['max_tokens']) ? (int) $options['max_tokens'] : $this->maxTokens;
-        $temperature = isset($options['temperature']) ? (float) $options['temperature'] : $this->temperature;
 
         // Extract system prompt — Claude requires it at the top level, not in messages
         $systemText = '';
@@ -108,7 +117,6 @@ class Claude extends \Gcms\Ai\Driver
         $payload = [
             'model' => $model,
             'max_tokens' => $maxTokens,
-            'temperature' => $temperature,
             'messages' => $msgs
         ];
 
@@ -120,6 +128,7 @@ class Claude extends \Gcms\Ai\Driver
             'x-api-key' => $this->apiKey,
             'anthropic-version' => $this->anthropicVersion
         ];
+        $this->applyModelOptions($model, $options, $payload, $headers);
 
         return [
             'url' => $this->apiUrl,
@@ -149,7 +158,18 @@ class Claude extends \Gcms\Ai\Driver
         $r->success = true;
         $r->raw = $raw;
         $r->model = $raw['model'] ?? $model;
-        $r->content = $raw['content'][0]['text'] ?? '';
+        if (($raw['stop_reason'] ?? '') === 'refusal') {
+            $why = $raw['stop_details']['explanation'] ?? ($raw['stop_details']['category'] ?? '');
+            return $this->errorResponse('The model declined this request'.($why !== '' ? ': '.$why : ''), $raw, $status);
+        }
+        // content is a list of blocks (thinking, text, ...) — only text is the answer
+        $text = '';
+        foreach ($raw['content'] ?? [] as $block) {
+            if (($block['type'] ?? '') === 'text') {
+                $text .= (string) ($block['text'] ?? '');
+            }
+        }
+        $r->content = $text;
         $r->inputTokens = $raw['usage']['input_tokens'] ?? 0;
         $r->outputTokens = $raw['usage']['output_tokens'] ?? 0;
         // Anthropic uses 'max_tokens' as stop_reason when truncated; normalise to 'length'.
@@ -172,7 +192,6 @@ class Claude extends \Gcms\Ai\Driver
     {
         $model = isset($options['model']) && $options['model'] !== '' ? $options['model'] : $this->model;
         $maxTokens = isset($options['max_tokens']) ? (int) $options['max_tokens'] : $this->maxTokens;
-        $temperature = isset($options['temperature']) ? (float) $options['temperature'] : $this->temperature;
 
         $systemText = '';
         if (!empty($options['system'])) {
@@ -194,7 +213,6 @@ class Claude extends \Gcms\Ai\Driver
         $payload = [
             'model' => $model,
             'max_tokens' => $maxTokens,
-            'temperature' => $temperature,
             'messages' => $msgs,
             'stream' => true
         ];
@@ -206,6 +224,7 @@ class Claude extends \Gcms\Ai\Driver
             'x-api-key' => $this->apiKey,
             'anthropic-version' => $this->anthropicVersion
         ];
+        $this->applyModelOptions($model, $options, $payload, $headers);
 
         $content = '';
         $modelSeen = $model;
@@ -243,6 +262,8 @@ class Claude extends \Gcms\Ai\Driver
                 // Anthropic signals token truncation via stop_reason 'max_tokens'.
                 if (($json['delta']['stop_reason'] ?? '') === 'max_tokens') {
                     $finishReason = 'length';
+                } elseif (($json['delta']['stop_reason'] ?? '') === 'refusal') {
+                    $finishReason = 'refusal';
                 }
                 break;
             }
@@ -257,6 +278,9 @@ class Claude extends \Gcms\Ai\Driver
             return $this->errorResponse($errMsg, $raw, $result['status']);
         }
 
+        if ($finishReason === 'refusal') {
+            return $this->errorResponse('The model declined this request', [], $result['status'] ?? 200);
+        }
         $r = new Response();
         $r->success = true;
         $r->model = $modelSeen;
@@ -266,5 +290,24 @@ class Claude extends \Gcms\Ai\Driver
         $r->finishReason = $finishReason;
 
         return $r;
+    }
+
+    /**
+     * Per-model request fields: effort, and server-side refusal fallbacks on the models that support them.
+     *
+     * @param string $model
+     * @param array  $options  effort => low|medium|high|xhigh|max
+     * @param array  $payload
+     * @param array  $headers
+     */
+    protected function applyModelOptions($model, array $options, array &$payload, array &$headers)
+    {
+        if (!empty($options['effort']) && in_array($options['effort'], ['low', 'medium', 'high', 'xhigh', 'max'], true)) {
+            $payload['output_config'] = ['effort' => $options['effort']];
+        }
+        if (in_array((string) $model, self::FALLBACK_MODELS, true)) {
+            $headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
+            $payload['fallbacks'] = 'default';
+        }
     }
 }

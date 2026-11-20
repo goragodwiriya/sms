@@ -466,6 +466,12 @@ abstract class Driver extends \Kotchasan\KBase
         if ($status === 408 || $status === 504) {
             return ['type' => 'timeout', 'retryable' => true];
         }
+        // The gateway's own provider account is out of credit (402 from OpenRouter,
+        // 429 "insufficient_quota" from OpenAI, 429 "Insufficient balance" from
+        // z.ai). Not a rate limit: waiting will not fix it, but another provider may.
+        if ($status === 402 || ($status === 429 && preg_match('/insufficient[ _]?(balance|quota|credit)|out of credit|recharge|billing/i', (string) json_encode($raw)))) {
+            return ['type' => 'provider_quota', 'retryable' => true];
+        }
         if ($status === 429) {
             return ['type' => 'rate_limit', 'retryable' => true];
         }

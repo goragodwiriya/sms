@@ -148,8 +148,11 @@ class OpenAiCompatible extends \Gcms\Ai\Driver
         }
 
         // Some OpenRouter-routed models prefer max_completion_tokens.
+        // usage.include returns the real charge (usage.cost) — openrouter/auto
+        // picks the model itself, so a fixed price row cannot know it.
         if (strpos($this->apiUrl, 'openrouter.ai') !== false) {
             $payload['max_completion_tokens'] = $maxTokens;
+            $payload['usage'] = ['include' => true];
         }
 
         $headers = ['Authorization' => 'Bearer '.$this->apiKey];
@@ -194,6 +197,9 @@ class OpenAiCompatible extends \Gcms\Ai\Driver
         $r->inputTokens = $raw['usage']['prompt_tokens'] ?? 0;
         $r->outputTokens = $raw['usage']['completion_tokens'] ?? 0;
         $r->finishReason = $raw['choices'][0]['finish_reason'] ?? 'stop';
+        if (isset($raw['usage']['cost']) && is_numeric($raw['usage']['cost'])) {
+            $r->providerCost = (float) $raw['usage']['cost'];
+        }
 
         return $r;
     }
@@ -228,9 +234,11 @@ class OpenAiCompatible extends \Gcms\Ai\Driver
             'stream_options' => ['include_usage' => true]
         ];
 
-        // Some OpenRouter-routed models prefer max_completion_tokens.
+        // Some OpenRouter-routed models prefer max_completion_tokens; usage.include
+        // adds the real charge (usage.cost) to the final chunk.
         if (strpos($this->apiUrl, 'openrouter.ai') !== false) {
             $payload['max_completion_tokens'] = $maxTokens;
+            $payload['usage'] = ['include' => true];
         }
 
         $headers = ['Authorization' => 'Bearer '.$this->apiKey];
@@ -244,8 +252,9 @@ class OpenAiCompatible extends \Gcms\Ai\Driver
         $inputTokens = 0;
         $outputTokens = 0;
         $finishReason = 'stop';
+        $providerCost = null;
 
-        $result = $this->streamSse($this->apiUrl.'/chat/completions', $payload, $headers, function ($data) use (&$content, &$modelSeen, &$inputTokens, &$outputTokens, &$finishReason, $onDelta) {
+        $result = $this->streamSse($this->apiUrl.'/chat/completions', $payload, $headers, function ($data) use (&$content, &$modelSeen, &$inputTokens, &$outputTokens, &$finishReason, &$providerCost, $onDelta) {
             if ($data === '[DONE]') {
                 return;
             }
@@ -269,6 +278,9 @@ class OpenAiCompatible extends \Gcms\Ai\Driver
             if (isset($json['usage']['completion_tokens'])) {
                 $outputTokens = (int) $json['usage']['completion_tokens'];
             }
+            if (isset($json['usage']['cost']) && is_numeric($json['usage']['cost'])) {
+                $providerCost = (float) $json['usage']['cost'];
+            }
             $fr = $json['choices'][0]['finish_reason'] ?? null;
             if ($fr !== null && $fr !== '') {
                 $finishReason = $fr;
@@ -291,6 +303,7 @@ class OpenAiCompatible extends \Gcms\Ai\Driver
         $r->inputTokens = $inputTokens;
         $r->outputTokens = $outputTokens;
         $r->finishReason = $finishReason;
+        $r->providerCost = $providerCost;
 
         return $r;
     }
