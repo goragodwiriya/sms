@@ -1414,13 +1414,30 @@ const FormManager = {
 
   /**
    * Sets up event listeners for form submission and field changes
+   *
+   * Every listener is kept — in `instance.handlers` and on the element — so it can
+   * be taken off again. data-if takes a form out of the page and later puts the
+   * same element back (TemplateManager.processDataIf): the instance is destroyed
+   * when the form leaves and a new one set up when it returns. The listeners used
+   * to stay behind, so a form shown three times submitted three times and asked
+   * its data-confirm question three times over, the extra dialogs left on screen.
+   *
    * @param {Object} instance - The form instance to set up events for
    * @returns {void}
    */
   setupFormEvents(instance) {
     const {element} = instance;
 
-    element.addEventListener('submit', async (e) => {
+    // Whatever an earlier instance bound to this element goes first, however it was replaced
+    if (element._nowFormHandlers) {
+      this.removeFormEvents(element, element._nowFormHandlers);
+    }
+
+    const handlers = {};
+    instance.handlers = handlers;
+    element._nowFormHandlers = handlers;
+
+    handlers.submit = async (e) => {
       e.preventDefault();
       e.stopPropagation();
 
@@ -1552,13 +1569,13 @@ const FormManager = {
           this.unlockSubmit(instance);
         }
       }
-    });
+    };
 
-    element.addEventListener('reset', (e) => {
+    handlers.reset = (e) => {
       this.resetForm(instance);
-    });
+    };
 
-    element.addEventListener('change', async (e) => {
+    handlers.change = async (e) => {
       const field = e.target;
       const name = field.name;
 
@@ -1607,31 +1624,60 @@ const FormManager = {
       }
 
       await this.handleWatchedFieldChange(instance, field);
-    });
+    };
 
-    element.addEventListener('input', (e) => {
+    handlers.input = (e) => {
       const field = e.target;
       if (field.name) {
         this.clearApiFieldError(instance, field);
       }
-    });
+    };
 
     if (instance.config.validateOnInput) {
-      element.addEventListener('input', Utils.function.debounce((e) => {
+      handlers.validateInput = Utils.function.debounce((e) => {
         const field = e.target;
         if (field.name) {
           this.validateField(instance, field);
         }
-      }, 300));
+      }, 300);
     }
 
     if (instance.config.validateOnBlur) {
-      element.addEventListener('blur', (e) => {
+      handlers.blur = (e) => {
         const field = e.target;
         if (field.name) {
           this.validateField(instance, field);
         }
-      }, true);
+      };
+    }
+
+    element.addEventListener('submit', handlers.submit);
+    element.addEventListener('reset', handlers.reset);
+    element.addEventListener('change', handlers.change);
+    element.addEventListener('input', handlers.input);
+    if (handlers.validateInput) element.addEventListener('input', handlers.validateInput);
+    if (handlers.blur) element.addEventListener('blur', handlers.blur, true);
+  },
+
+  /**
+   * Takes off the listeners setupFormEvents() put on a form
+   *
+   * @param {HTMLFormElement} element - The form
+   * @param {Object} handlers - The handlers setupFormEvents() kept
+   * @returns {void}
+   */
+  removeFormEvents(element, handlers) {
+    if (!element || !handlers) return;
+
+    if (handlers.submit) element.removeEventListener('submit', handlers.submit);
+    if (handlers.reset) element.removeEventListener('reset', handlers.reset);
+    if (handlers.change) element.removeEventListener('change', handlers.change);
+    if (handlers.input) element.removeEventListener('input', handlers.input);
+    if (handlers.validateInput) element.removeEventListener('input', handlers.validateInput);
+    if (handlers.blur) element.removeEventListener('blur', handlers.blur, true);
+
+    if (element._nowFormHandlers === handlers) {
+      delete element._nowFormHandlers;
     }
   },
 
@@ -4724,6 +4770,15 @@ const FormManager = {
         });
       }
 
+      // A form that left the page can come back as the same node (data-if puts it
+      // back) — it must not return carrying this instance's listeners next to the
+      // new ones. One still on the page keeps them: initForm() destroys the older
+      // of two forms sharing a data-form name, and that form must go on working
+      // as it did. If it is ever set up again, setupFormEvents() clears them first.
+      if (instance.element && !instance.element.isConnected) {
+        this.removeFormEvents(instance.element, instance.handlers);
+      }
+
       // remove from elementIndex (WeakMap) and forms map
       try {this.state.elementIndex.delete(instance.element);} catch (e) {}
       try {this.state.forms.delete(instance.id);} catch (e) {}
@@ -5005,15 +5060,15 @@ const FormManager = {
     const instance = this.state.forms.get(formId);
     if (!instance) return;
 
-    instance.element.removeEventListener('submit', instance.handlers?.submit);
-    instance.element.removeEventListener('reset', instance.handlers?.reset);
-    instance.element.removeEventListener('change', instance.handlers?.change);
-    instance.element.removeEventListener('input', instance.handlers?.input);
-    instance.element.removeEventListener('blur', instance.handlers?.blur, true);
+    // `instance.handlers` was never filled in before setupFormEvents() kept them,
+    // so this removed nothing and a destroyed form went on submitting
+    this.removeFormEvents(instance.element, instance.handlers);
 
     clearTimeout(instance.resetTimeout);
 
     this.state.forms.delete(formId);
+    // Without this, setting the same element up again returned this dead instance, listeners gone
+    try {this.state.elementIndex.delete(instance.element);} catch (e) {}
 
     this.emitEvent('form:destroy', {formId});
   },
