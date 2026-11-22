@@ -857,8 +857,8 @@ class SignatureApiService {
   }
 }
 
-// Register with Now.js framework
-if (typeof Now !== 'undefined') {
+// Register with Now.js framework (only when Now.js provides registerService)
+if (window.Now?.registerService) {
   Now.registerService('SignatureApiService', SignatureApiService);
 }
 

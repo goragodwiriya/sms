@@ -115,8 +115,8 @@ class DocumentViewer {
     this.bindEvents();
     this.loadDependencies();
 
-    // Register with Now.js framework
-    if (typeof Now !== 'undefined') {
+    // Register with Now.js framework (only when Now.js provides registerComponent)
+    if (window.Now?.registerComponent) {
       Now.registerComponent('DocumentViewer', this);
     }
   }
@@ -1523,8 +1523,8 @@ class DocumentViewer {
   saveDraft() { /* TODO: Implement save draft */}
 }
 
-// Register with Now.js framework
-if (typeof Now !== 'undefined') {
+// Register with Now.js framework (only when Now.js provides registerComponent)
+if (window.Now?.registerComponent) {
   Now.registerComponent('DocumentViewer', DocumentViewer);
 }
 
