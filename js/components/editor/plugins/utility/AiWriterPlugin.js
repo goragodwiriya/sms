@@ -32,6 +32,30 @@ class AsyncDialog extends BaseDialog {
             this.setLoading(false);
         }
     }
+
+    /**
+     * Checkbox: let the AI design the piece with its own CSS (a <style> block
+     * scoped to a wrapper class) instead of plain semantic HTML
+     * @param {string} id
+     */
+    appendDesignField(id) {
+        this.designField = this.createField({
+            type: 'checkbox',
+            id,
+            checkLabel: 'Decorate with its own design (adds CSS)',
+            checked: false
+        });
+        this.body.appendChild(this.designField);
+    }
+
+    isDesignChecked() {
+        return this.designField?.querySelector('input')?.checked === true;
+    }
+
+    setDesignChecked(checked) {
+        const input = this.designField?.querySelector('input');
+        if (input) input.checked = checked === true;
+    }
 }
 
 class GenerateDialog extends AsyncDialog {
@@ -73,6 +97,8 @@ class GenerateDialog extends AsyncDialog {
             checked: true
         });
         this.body.appendChild(this.contextField);
+
+        this.appendDesignField('rte-ai-generate-design');
     }
 
     buildFooter() {
@@ -88,6 +114,7 @@ class GenerateDialog extends AsyncDialog {
         promptInput.value = data.prompt || '';
         targetInput.value = data.target || 'insertAtCursor';
         contextInput.checked = data.useContext !== false;
+        this.setDesignChecked(data.design);
 
         const replaceSelectionOption = Array.from(targetInput.options).find(option => option.value === 'replaceSelection');
         if (replaceSelectionOption) {
@@ -102,7 +129,8 @@ class GenerateDialog extends AsyncDialog {
         return {
             prompt: this.getInputFromField(this.promptField).value.trim(),
             target: this.getInputFromField(this.targetField).value,
-            useContext: this.contextField.querySelector('input').checked
+            useContext: this.contextField.querySelector('input').checked,
+            design: this.isDesignChecked()
         };
     }
 
@@ -149,6 +177,8 @@ class RewriteDialog extends AsyncDialog {
             ]
         });
         this.body.appendChild(this.scopeField);
+
+        this.appendDesignField('rte-ai-rewrite-design');
     }
 
     buildFooter() {
@@ -162,6 +192,7 @@ class RewriteDialog extends AsyncDialog {
 
         promptInput.value = data.prompt || '';
         scopeInput.value = data.scope || 'selection';
+        this.setDesignChecked(data.design);
 
         const selectionOption = Array.from(scopeInput.options).find(option => option.value === 'selection');
         if (selectionOption) {
@@ -175,7 +206,8 @@ class RewriteDialog extends AsyncDialog {
     getData() {
         return {
             prompt: this.getInputFromField(this.promptField).value.trim(),
-            scope: this.getInputFromField(this.scopeField).value
+            scope: this.getInputFromField(this.scopeField).value,
+            design: this.isDesignChecked()
         };
     }
 
@@ -345,6 +377,7 @@ class AiWriterPlugin extends PluginBase {
             prompt: this.options.defaultGeneratePrompt,
             target: this.getSelection().hasSelection() ? 'replaceSelection' : 'insertAtCursor',
             useContext: true,
+            design: this.lastDesign === true,
             hasSelection: this.getSelection().hasSelection()
         });
     }
@@ -355,6 +388,7 @@ class AiWriterPlugin extends PluginBase {
         this.rewriteDialog.open({
             prompt: this.options.defaultRewritePrompt,
             scope: hasSelection ? 'selection' : 'document',
+            design: this.lastDesign === true,
             hasSelection
         });
     }
@@ -370,18 +404,21 @@ class AiWriterPlugin extends PluginBase {
     }
 
     async generateContent(data) {
+        this.lastDesign = data.design === true;
         const response = await this.request('generate', {
             prompt: data.prompt,
             context_html: data.useContext ? this.truncateHtml(this.getDocumentHtml()) : '',
-            allowed_classes: this.getAllowedClasses()
+            allowed_classes: this.getAllowedClasses(),
+            design: this.lastDesign
         });
 
-        this.applyResultHtml(response.html, data.target);
+        this.applyResultHtml(response.html, data.target, response.scope);
         this.notify(this.translate('Content generated'), 'success');
         return true;
     }
 
     async rewriteContent(data) {
+        this.lastDesign = data.design === true;
         this.restoreSelection();
 
         const hasSelection = this.getSelection().hasSelection();
@@ -393,10 +430,11 @@ class AiWriterPlugin extends PluginBase {
         const response = await this.request('rewrite', {
             prompt: data.prompt,
             content_html: this.truncateHtml(contentHtml),
-            allowed_classes: this.getAllowedClasses()
+            allowed_classes: this.getAllowedClasses(),
+            design: this.lastDesign
         });
 
-        this.applyResultHtml(response.html, scope === 'selection' ? 'replaceSelection' : 'replaceDocument');
+        this.applyResultHtml(response.html, scope === 'selection' ? 'replaceSelection' : 'replaceDocument', response.scope);
         this.notify(this.translate('Content rewritten'), 'success');
         return true;
     }
@@ -514,8 +552,13 @@ class AiWriterPlugin extends PluginBase {
         };
     }
 
-    applyResultHtml(html, target) {
-        const content = this.prepareResultHtml(html);
+    /**
+     * @param {string} html
+     * @param {string} target - insertAtCursor | replaceSelection | replaceDocument
+     * @param {string} [designScope] - wrapper class of a designed result (design mode)
+     */
+    applyResultHtml(html, target, designScope = '') {
+        const content = this.prepareResultHtml(html, designScope);
         if (!content) {
             throw new Error('AI response was empty after cleanup.');
         }
@@ -533,10 +576,14 @@ class AiWriterPlugin extends PluginBase {
         this.focusEditor();
     }
 
-    prepareResultHtml(html) {
+    prepareResultHtml(html, designScope = '') {
         const rawHtml = typeof html === 'string' ? html.trim() : '';
         if (!rawHtml) {
             return '';
+        }
+
+        if (designScope && /^ai-[a-z0-9]+$/.test(designScope)) {
+            return this.prepareDesignedHtml(rawHtml, designScope);
         }
 
         const cleanupPlugin = this.editor.getPlugin('contentCleanup');
@@ -554,6 +601,43 @@ class AiWriterPlugin extends PluginBase {
         return this.editor.options?.sanitize !== false
             ? this.editor.sanitizeHtml(rawHtml)
             : rawHtml;
+    }
+
+    /**
+     * A designed result keeps its classes and its <style> (held as a placeholder
+     * while editing, previewed scoped to the editor). Scripts, handlers and
+     * frames are still removed, and every CSS rule is limited to the wrapper
+     * class so the design cannot restyle the rest of the page.
+     * @param {string} rawHtml
+     * @param {string} scope - wrapper class, e.g. ai-3f9c1a
+     * @returns {string}
+     */
+    prepareDesignedHtml(rawHtml, scope) {
+        const safeHtml = this.editor.sanitizeHtml(rawHtml, {
+            allowStyle: true,
+            allowScript: false,
+            allowIframe: false,
+            allowInteractiveTags: false
+        });
+
+        const template = document.createElement('template');
+        template.innerHTML = safeHtml;
+        const root = template.content;
+
+        if (!root.querySelector(`.${scope}`)) {
+            const wrapper = document.createElement('div');
+            wrapper.className = scope;
+            Array.from(root.childNodes)
+                .filter(node => !(node.nodeType === 1 && node.tagName === 'STYLE'))
+                .forEach(node => wrapper.appendChild(node));
+            root.appendChild(wrapper);
+        }
+
+        root.querySelectorAll('style').forEach(style => {
+            style.textContent = this.editor.scopeCssToEditor(style.textContent, `.${scope}`);
+        });
+
+        return template.innerHTML.trim();
     }
 
     createGeneratedImageFile(images) {
