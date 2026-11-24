@@ -996,11 +996,6 @@ class SignatureManager {
   }
 }
 
-// Register with Now.js framework (only when Now.js provides registerComponent)
-if (window.Now?.registerComponent) {
-  Now.registerComponent('SignatureManager', SignatureManager);
-}
-
 // Export for module systems
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = SignatureManager;

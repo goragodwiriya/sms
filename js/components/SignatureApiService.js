@@ -857,11 +857,6 @@ class SignatureApiService {
   }
 }
 
-// Register with Now.js framework (only when Now.js provides registerService)
-if (window.Now?.registerService) {
-  Now.registerService('SignatureApiService', SignatureApiService);
-}
-
 // Export for module systems
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = SignatureApiService;

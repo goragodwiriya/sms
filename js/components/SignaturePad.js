@@ -870,9 +870,4 @@ class SignaturePad {
   }
 }
 
-// Register with Now.js framework if available
-if (window.Now?.registerComponent) {
-  Now.registerComponent('SignaturePad', SignaturePad);
-}
-
 window.SignaturePad = SignaturePad;
