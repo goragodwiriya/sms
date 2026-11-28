@@ -153,6 +153,7 @@ class OpenAiCompatible extends \Gcms\Ai\Driver
         if (strpos($this->apiUrl, 'openrouter.ai') !== false) {
             $payload['max_completion_tokens'] = $maxTokens;
             $payload['usage'] = ['include' => true];
+            $payload += $this->openRouterReasoning($options);
         }
 
         $headers = ['Authorization' => 'Bearer '.$this->apiKey];
@@ -239,6 +240,7 @@ class OpenAiCompatible extends \Gcms\Ai\Driver
         if (strpos($this->apiUrl, 'openrouter.ai') !== false) {
             $payload['max_completion_tokens'] = $maxTokens;
             $payload['usage'] = ['include' => true];
+            $payload += $this->openRouterReasoning($options);
         }
 
         $headers = ['Authorization' => 'Bearer '.$this->apiKey];
@@ -248,13 +250,14 @@ class OpenAiCompatible extends \Gcms\Ai\Driver
         }
 
         $content = '';
+        $reasoning = '';
         $modelSeen = $model;
         $inputTokens = 0;
         $outputTokens = 0;
         $finishReason = 'stop';
         $providerCost = null;
 
-        $result = $this->streamSse($this->apiUrl.'/chat/completions', $payload, $headers, function ($data) use (&$content, &$modelSeen, &$inputTokens, &$outputTokens, &$finishReason, &$providerCost, $onDelta) {
+        $result = $this->streamSse($this->apiUrl.'/chat/completions', $payload, $headers, function ($data) use (&$content, &$reasoning, &$modelSeen, &$inputTokens, &$outputTokens, &$finishReason, &$providerCost, $onDelta) {
             if ($data === '[DONE]') {
                 return;
             }
@@ -271,6 +274,12 @@ class OpenAiCompatible extends \Gcms\Ai\Driver
                 if ($onDelta !== null) {
                     $onDelta($delta);
                 }
+            }
+            // thinking of a reasoning model (OpenRouter: delta.reasoning · DeepSeek/vLLM: delta.reasoning_content) —
+            // it counts in completion_tokens, so an answer cut at max_tokens with no content was all thinking
+            $think = $json['choices'][0]['delta']['reasoning'] ?? ($json['choices'][0]['delta']['reasoning_content'] ?? '');
+            if (is_string($think) && $think !== '') {
+                $reasoning .= $think;
             }
             if (isset($json['usage']['prompt_tokens'])) {
                 $inputTokens = (int) $json['usage']['prompt_tokens'];
@@ -300,12 +309,33 @@ class OpenAiCompatible extends \Gcms\Ai\Driver
         $r->success = true;
         $r->model = $modelSeen;
         $r->content = $content;
+        $r->reasoningContent = $reasoning;
         $r->inputTokens = $inputTokens;
         $r->outputTokens = $outputTokens;
         $r->finishReason = $finishReason;
         $r->providerCost = $providerCost;
 
         return $r;
+    }
+
+    /**
+     * OpenRouter: how much a reasoning model may think, from $options['effort'] (low|medium|high; xhigh/max = high).
+     * OpenRouter gives the thinking that share of max_tokens and keeps the rest for the answer — without it a model
+     * that thinks by default (DeepSeek V4.1) can spend every token thinking and answer nothing.
+     * No effort = nothing sent (the model's own default).
+     *
+     * @param array $options
+     *
+     * @return array ['reasoning' => ['effort' => string]] or []
+     */
+    protected function openRouterReasoning(array $options)
+    {
+        $effort = strtolower(trim((string) ($options['effort'] ?? '')));
+        if ($effort === 'xhigh' || $effort === 'max') {
+            $effort = 'high';
+        }
+
+        return in_array($effort, ['low', 'medium', 'high'], true) ? ['reasoning' => ['effort' => $effort]] : [];
     }
 
     /**
