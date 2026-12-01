@@ -114,6 +114,16 @@ class Model extends \Kotchasan\Model
             ];
         }
 
+        // บัญชีใหม่นับรวมกับการสมัครปกติ (5 ต่อชั่วโมงต่อ IP) — การเข้าบัญชีเดิมไม่นับ
+        if ($clientIp !== null && !\Index\Register\Model::checkRegistrationRateLimit($clientIp)) {
+            return [
+                'success' => false,
+                'message' => Language::get('Please wait a moment before trying again'),
+                'code' => 429,
+                'reason' => 'failed'
+            ];
+        }
+
         return \Index\Register\Model::registerFromSocial($data, $baseUrl);
     }
 

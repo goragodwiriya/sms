@@ -32,6 +32,9 @@ class Model extends \Kotchasan\Model
      */
     const RATE_LIMIT = 5;
 
+    /** Social sign-in attempts per IP per 10 minutes (checkSocialRateLimit) */
+    const SOCIAL_RATE_LIMIT = 20;
+
     /**
      * Register a new user (guest registration)
      * Public API for guest/user self-registration
@@ -586,7 +589,7 @@ class Model extends \Kotchasan\Model
     }
 
     /**
-     * Check registration rate limit
+     * Check registration rate limit (RATE_LIMIT new accounts per hour per IP — form and social sign-up)
      *
      * @param string $clientIp
      *
@@ -594,27 +597,58 @@ class Model extends \Kotchasan\Model
      */
     public static function checkRegistrationRateLimit($clientIp)
     {
+        return self::checkRateLimit('register', $clientIp, self::RATE_LIMIT, 3600);
+    }
+
+    /**
+     * Social sign-in attempts per IP (api/index/social) — SOCIAL_RATE_LIMIT per 10 minutes
+     *
+     * Separate from the registration limit: signing in to an existing account with Google/Telegram
+     * used to count as a registration, so five sign-ins (or retries after an error) in an hour
+     * locked the person out for the rest of the hour.
+     *
+     * @param string $clientIp
+     *
+     * @return bool
+     */
+    public static function checkSocialRateLimit($clientIp)
+    {
+        return self::checkRateLimit('social', $clientIp, self::SOCIAL_RATE_LIMIT, 600);
+    }
+
+    /**
+     * Sliding-window counter kept in the session
+     *
+     * @param string $bucket
+     * @param string $clientIp
+     * @param int    $limit
+     * @param int    $window seconds
+     *
+     * @return bool true = allowed (and counted)
+     */
+    private static function checkRateLimit($bucket, $clientIp, $limit, $window)
+    {
         if (session_status() == PHP_SESSION_NONE) {
             // HttpOnly + SameSite + use_strict_mode เหมือนทุกที่ที่ API เปิด session เอง — session_start()
             // เปล่า ๆ ออก PHPSESSID ที่ไม่มี flag และรับ id ที่ผู้เรียกกำหนดมาเอง
             \Kotchasan\Http\Request::startSecureSession();
         }
 
-        $key = 'register_'.md5($clientIp);
+        $key = $bucket.'_'.md5((string) $clientIp);
         $now = time();
-        $hourAgo = $now - 3600;
+        $since = $now - $window;
 
         $attempts = $_SESSION[$key] ?? [];
-        $attempts = array_filter($attempts, function ($timestamp) use ($hourAgo) {
-            return $timestamp > $hourAgo;
+        $attempts = array_filter($attempts, function ($timestamp) use ($since) {
+            return $timestamp > $since;
         });
 
-        if (count($attempts) >= self::RATE_LIMIT) {
+        if (count($attempts) >= $limit) {
             return false;
         }
 
         $attempts[] = $now;
-        $_SESSION[$key] = $attempts;
+        $_SESSION[$key] = array_values($attempts);
 
         return true;
     }

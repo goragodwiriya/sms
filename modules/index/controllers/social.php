@@ -42,9 +42,10 @@ class Controller extends ApiController
             $this->validateMethod($request, 'POST');
             $this->validateCsrfToken($request);
 
-            // Check rate limiting (same as registration)
+            // จำกัดจำนวนครั้งที่พยายามเข้าด้วยโซเชียล (แยกจากการสมัคร — การสร้างบัญชีใหม่ถูกนับที่
+            // Index\Social\Model::authenticate() เฉพาะเมื่อสร้างจริง)
             $clientIp = $request->getClientIp();
-            if (!\Index\Register\Model::checkRegistrationRateLimit($clientIp)) {
+            if (!\Index\Register\Model::checkSocialRateLimit($clientIp)) {
                 return $this->errorResponse('Please wait a moment before trying again', 429);
             }
 
