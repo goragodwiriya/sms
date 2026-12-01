@@ -18,7 +18,7 @@ const SocialLoginComponent = {
 
     // SDK URLs
     sdkUrls: {
-      telegram: 'https://telegram.org/js/telegram-widget.js?22',
+      telegram: null, // Telegram uses its login iframe, no SDK (telegram-widget.js needs eval)
       facebook: 'https://connect.facebook.net/th_TH/sdk.js',
       google: 'https://accounts.google.com/gsi/client',
       line: null // LINE uses OAuth redirect, no SDK
@@ -257,43 +257,112 @@ const SocialLoginComponent = {
 
   /**
    * Initialize Telegram widget
+   *
+   * The button is Telegram's own iframe (oauth.telegram.org/embed/<bot>) built here instead of
+   * loading telegram-widget.js: that script turns data-onauth into a function with eval(), which a
+   * Content-Security-Policy without 'unsafe-eval' blocks, so the button never answered. The iframe
+   * reports the signed-in user through postMessage ({event: 'auth_user', auth_data}) and the same
+   * data goes to api/index/social, where the hash is checked against the bot token.
+   * Browsers that cannot use the popup come back with #tgAuthResult=<base64 JSON> instead.
    */
   initTelegramProvider(instance) {
     const {element, config} = instance;
 
+    // Coming back from Telegram's full-page sign-in
+    const returned = this.telegramAuthResult();
+    if (returned) {
+      this.handleTelegramAuth(returned);
+    }
+
     // Check if widget already rendered
-    if (element.querySelector('script[data-telegram-login]')) {
+    if (element.querySelector('iframe.telegram-login-frame')) {
       element.style.display = '';
       return;
     }
 
-    // Define global callback (one-time setup)
-    if (!window.onTelegramAuth) {
-      window.onTelegramAuth = async (user) => {
-        await this.handleTelegramAuth(user);
-      };
-    }
-
-    // Render widget
     this.renderTelegramWidget(element, config);
   },
 
+  /** Telegram widget origin (postMessage is accepted from here only) */
+  telegramOrigin: 'https://oauth.telegram.org',
+
   /**
-   * Render Telegram widget script
+   * Render Telegram login iframe
    */
   renderTelegramWidget(container, botUsername) {
     container.innerHTML = '';
+    if (!/^[A-Za-z0-9_]{3,64}$/.test(botUsername)) {
+      container.style.display = 'none';
+      return;
+    }
 
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = this.config.sdkUrls.telegram;
-    script.setAttribute('data-telegram-login', botUsername);
-    script.setAttribute('data-size', 'large');
-    script.setAttribute('data-onauth', 'onTelegramAuth(user)');
-    script.setAttribute('data-request-access', 'write');
+    const origin = this.telegramOrigin;
+    const params = new URLSearchParams({
+      origin: location.origin,
+      return_to: location.href,
+      size: 'large',
+      request_access: 'write'
+    });
+    const iframe = document.createElement('iframe');
+    iframe.className = 'telegram-login-frame';
+    iframe.src = `${origin}/embed/${encodeURIComponent(botUsername)}?${params}`;
+    iframe.width = '238';
+    iframe.height = '40';
+    iframe.title = 'Telegram Login';
+    iframe.setAttribute('frameborder', '0');
+    iframe.setAttribute('scrolling', 'no');
+    iframe.style.cssText = 'border:none;overflow:hidden;background:transparent';
 
-    container.appendChild(script);
+    container.appendChild(iframe);
     container.style.display = '';
+
+    // One listener for every Telegram button on the page
+    if (!this.telegramListener) {
+      this.telegramListener = (event) => this.onTelegramMessage(event);
+      window.addEventListener('message', this.telegramListener);
+    }
+  },
+
+  /**
+   * Messages from the Telegram iframe: size, ready handshake and the signed-in user
+   */
+  onTelegramMessage(event) {
+    if (event.origin !== this.telegramOrigin) return;
+    const iframe = [...document.querySelectorAll('iframe.telegram-login-frame')].find((f) => f.contentWindow === event.source);
+    if (!iframe) return;
+    let data = {};
+    try {
+      data = typeof event.data === 'string' ? JSON.parse(event.data) : (event.data || {});
+    } catch (e) {
+      return;
+    }
+    if (data.event === 'resize') {
+      if (data.height) iframe.style.height = `${data.height}px`;
+      if (data.width) iframe.style.width = `${data.width}px`;
+    } else if (data.event === 'ready') {
+      const origin = this.telegramOrigin;
+      const post = (name, extra) => iframe.contentWindow.postMessage(JSON.stringify({...extra, event: name}), origin);
+      post('visible', {frame: iframe.id || 'telegram-login'});
+      post('focus', {has_focus: document.hasFocus()});
+    } else if (data.event === 'auth_user' && data.auth_data) {
+      this.handleTelegramAuth(data.auth_data);
+    }
+  },
+
+  /**
+   * #tgAuthResult=<base64url JSON> left by Telegram's full-page sign-in (removed from the address)
+   */
+  telegramAuthResult() {
+    const match = location.hash.match(/[#?&]tgAuthResult=([A-Za-z0-9\-_=]*)$/);
+    if (!match) return null;
+    history.replaceState(history.state, '', location.href.replace(/[#?&]tgAuthResult=[A-Za-z0-9\-_=]*$/, ''));
+    try {
+      let data = match[1].replace(/-/g, '+').replace(/_/g, '/');
+      while (data.length % 4) data += '=';
+      return JSON.parse(atob(data));
+    } catch (e) {
+      return null;
+    }
   },
 
   /**
