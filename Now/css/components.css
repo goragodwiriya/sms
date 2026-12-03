@@ -653,7 +653,6 @@ input[data-custom-password-field="true"]::-webkit-credentials-auto-fill-button {
   padding: 0 var(--space-3);
 }
 .btn,
-button,
 .file-display,
 .dropdown-display {
   height: var(--input-height);
