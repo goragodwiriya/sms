@@ -350,13 +350,15 @@ const TemplateManager = {
   },
 
   /**
-   * Checks that markup parses and contains nothing the configuration forbids.
-   *
-   * Already-parsed elements and fragments are accepted as-is.
+   * Checks that a markup string parses to something: non-empty markup whose
+   * parsed <head> and <body> both come out empty is rejected. Markup made only of
+   * comments and whitespace (a subtree whose data-if elements are all hidden
+   * behind their placeholders) is accepted. Already-parsed elements and
+   * fragments are accepted as-is.
    *
    * @param {string|HTMLElement|DocumentFragment} content - Markup to validate
-   * @returns {Promise<boolean>} True when the markup is acceptable
-   * @throws {Error} When the input is neither a string nor a node
+   * @returns {Promise<boolean>} Resolves true when the markup is acceptable;
+   * rejects when parsing produced nothing or the input is neither a string nor a node
    */
   async validateMarkup(content) {
     return new Promise((resolve, reject) => {
@@ -380,8 +382,11 @@ const TemplateManager = {
         const bodyHtml = doc.body?.innerHTML || '';
         const headHtml = doc.head?.innerHTML || '';
 
-        // Check if parser produced empty output for non-empty input
-        if (content.trim().length > 0 && bodyHtml.length === 0 && headHtml.length === 0) {
+        // Check if parser produced empty output for non-empty input. Comments
+        // land outside <html>, so markup that is only comments (a subtree whose
+        // data-if elements are all hidden behind their placeholders) is not empty
+        const visible = content.replace(/<!--[\s\S]*?-->/g, '').trim();
+        if (visible.length > 0 && bodyHtml.length === 0 && headHtml.length === 0) {
           reject(new Error('HTML parsing produced empty output'));
           return;
         }
@@ -709,7 +714,14 @@ const TemplateManager = {
 
     try {
       if (this.config.security.validateMarkup) {
-        this.validateMarkup(element.innerHTML);
+        // Rendering does not wait for the check; report a failure instead of
+        // leaving the promise rejected with no handler
+        this.validateMarkup(element.innerHTML).catch(error => {
+          ErrorManager.handle(error, {
+            context: 'TemplateManager.processTemplate',
+            data: {element}
+          });
+        });
       }
 
       // A mounted component rendering again (a locale change, a state update) is
