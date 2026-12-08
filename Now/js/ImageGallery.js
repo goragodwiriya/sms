@@ -39,7 +39,7 @@
  *   data-show-thumbnails     true | false               (default: true if > 1 images)
  *   data-thumbnails-position bottom | left | right      (default: bottom)
  *   data-enable-zoom         true | false               (default: true)
- *   data-empty-icon          CSS icon class             (default: icon-picture)
+ *   data-empty-icon          CSS icon class             (default: icon-image)
  *   data-api                 API endpoint URL           (optional)
  *   data-api-method          GET | POST                 (default: GET)
  *
@@ -55,7 +55,7 @@ const _IG_DEFAULTS = {
     showThumbnails: true,
     thumbnailsPosition: 'bottom',
     enableZoom: true,
-    emptyIcon: 'icon-picture',
+    emptyIcon: 'icon-image',
 };
 
 /* ── Helpers ──────────────────────────────────────────────── */

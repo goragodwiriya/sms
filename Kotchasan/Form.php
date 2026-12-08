@@ -21,9 +21,9 @@ class Form extends \Kotchasan\KBase
      * @var array
      */
     protected static $schemaIcons = [
-        'text' => 'icon-edit', 'textarea' => 'icon-comment', 'number' => 'icon-number',
+        'text' => 'icon-edit', 'textarea' => 'icon-comments', 'number' => 'icon-number',
         'date' => 'icon-calendar', 'datetime' => 'icon-calendar', 'select' => 'icon-menus',
-        'email' => 'icon-email', 'url' => 'icon-link', 'tel' => 'icon-phone', 'file' => 'icon-upload'
+        'email' => 'icon-email', 'url' => 'icon-link', 'tel' => 'icon-phone', 'file' => 'icon-upload',
     ];
 
     /**
@@ -123,9 +123,9 @@ class Form extends \Kotchasan\KBase
         if ($type === 'checkbox') {
             return "    <div>\n"
             ."      <input type=\"checkbox\" class=\"switch\" id=\"".self::esc($id)."\" name=\"".self::esc($name)."\""
-                ." value=\"1\" data-attr=\"checked:".self::esc($name)."\"".$req.">\n"
+            ." value=\"1\" data-attr=\"checked:".self::esc($name)."\"".$req.">\n"
             ."      <label for=\"".self::esc($id)."\" data-i18n>".$label."</label>\n"
-            ."    </div>\n";
+                ."    </div>\n";
         }
 
         if ($type === 'radio') {
@@ -133,14 +133,14 @@ class Form extends \Kotchasan\KBase
             foreach ((array) ($f['options'] ?? []) as $k => $v) {
                 $optId = self::esc($id.'_'.$k);
                 $items .= "      <label><input type=\"radio\" id=\"".$optId."\" name=\"".self::esc($name)."\""
-                    ." value=\"".self::esc((string) $k)."\" data-attr=\"checked:".self::esc($name)."\"".$req.">"
-                    ." <span data-i18n>".self::esc((string) $v)."</span></label>\n";
+                ." value=\"".self::esc((string) $k)."\" data-attr=\"checked:".self::esc($name)."\"".$req.">"
+                ." <span data-i18n>".self::esc((string) $v)."</span></label>\n";
             }
 
             return "    <div>\n"
-            ."      <label data-i18n>".$label."</label>\n"
+                ."      <label data-i18n>".$label."</label>\n"
                 .$items
-            ."    </div>\n";
+                ."    </div>\n";
         }
 
         $common = 'id="'.self::esc($id).'" name="'.self::esc($name).'" data-attr="value:'.self::esc($name).'"';
@@ -178,8 +178,8 @@ class Form extends \Kotchasan\KBase
                 .' data-element="file"'.$extra.$req.'>';
         } else {
             $inputType = in_array($type, ['number', 'date', 'datetime', 'email', 'url', 'tel'], true)
-                ? ($type === 'datetime' ? 'datetime-local' : $type)
-                : 'text';
+            ? ($type === 'datetime' ? 'datetime-local' : $type)
+            : 'text';
             $extra = '';
             if (isset($f['maxLength'])) {
                 $extra .= ' maxlength="'.(int) $f['maxLength'].'"';

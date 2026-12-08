@@ -160,7 +160,7 @@ function formatLink(cell, rawValue, rowData, attributes) {
     };
 
     if (/^mailto:/i.test(value)) {
-        makeLink(value, value.replace(/^mailto:/i, ''), 'icon-mail');
+        makeLink(value, value.replace(/^mailto:/i, ''), 'icon-email');
         return;
     }
 

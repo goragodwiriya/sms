@@ -2,38 +2,16 @@
    (ของเดิมโหลดครบ 16 น้ำหนักรวมตัวเอียงทุกครั้งที่เปิดหน้าเว็บ ทั้งที่ใช้จริงไม่กี่น้ำหนัก) */
 @import url('fonts/sarabun.css');
 @import url('fonts/kanit.css');
+
+/* ไอคอน icomoon — ช่วง BEGIN/END สร้างโดย Vector Font (tools/vector) จาก selection.json ห้ามแก้ด้วยมือ
+   เพิ่ม/แก้ไอคอนในโปรแกรม แล้วสั่ง "นำไปใช้กับโปรเจ็ค" (vector-font deploy) · กฎที่เขียนมืออยู่หลังช่วงนี้ */
+/* BEGIN vector-font icomoon */
 @font-face {
   font-family: 'icomoon';
-  src: url('fonts/icomoon.eot?6h5s6t');
-  src: url('fonts/icomoon.eot?6h5s6t#iefix') format('embedded-opentype'),
-    url('fonts/icomoon.ttf?6h5s6t') format('truetype'),
-    url('fonts/icomoon.woff?6h5s6t') format('woff'),
-    url('fonts/icomoon.svg?6h5s6t#icomoon') format('svg');
+  src: url('fonts/icomoon.woff2?a1cca3da') format('woff2');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
-}
-[class^="icon-"],
-[class*=" icon-"] {
-  display: inline-flex;
-  gap: var(--space-1);
-}
-[data-component="config"]:before,
-[class^="icon-"]:before,
-[class*=" icon-"]:before {
-  font-family: 'icomoon' !important;
-  speak: never;
-  font-style: normal;
-  font-weight: normal;
-  font-variant: normal;
-  text-transform: none;
-  min-width: 1em;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
 }
 .icon-motorcycle:before {
   content: "\e967";
@@ -137,8 +115,8 @@
 .icon-email-reply:before {
   content: "\e905";
 }
-.icon-contact:before,
-.icon-email:before {
+.icon-email:before,
+.icon-contact:before {
   content: "\e909";
 }
 .icon-email-sent:before {
@@ -222,8 +200,8 @@
 .icon-keyboard:before {
   content: "\e613";
 }
-.icon-website:before,
-.icon-world:before {
+.icon-world:before,
+.icon-website:before {
   content: "\e614";
 }
 .icon-summary:before {
@@ -307,8 +285,8 @@
 .icon-bars:before {
   content: "\e64e";
 }
-.icon-counter:before,
-.icon-stats:before {
+.icon-stats:before,
+.icon-counter:before {
   content: "\e64f";
 }
 .icon-create-folder:before {
@@ -335,8 +313,8 @@
 .icon-forum:before {
   content: "\e6ce";
 }
-.icon-personnel:before,
-.icon-customer:before {
+.icon-customer:before,
+.icon-personnel:before {
   content: "\e657";
 }
 .icon-unlock:before {
@@ -411,8 +389,8 @@
 .icon-shuffle:before {
   content: "\e924";
 }
-.icon-exchange:before,
-.icon-refresh:before {
+.icon-refresh:before,
+.icon-exchange:before {
   content: "\f1c3";
 }
 .icon-drag:before {
@@ -562,8 +540,8 @@
 .icon-responsive:before {
   content: "\e6db";
 }
-.icon-estudent:before,
-.icon-elearning:before {
+.icon-elearning:before,
+.icon-estudent:before {
   content: "\e6dc";
 }
 .icon-office:before {
@@ -671,8 +649,8 @@
 .icon-up:before {
   content: "\e93d";
 }
-.icon-continue:before,
-.icon-next:before {
+.icon-next:before,
+.icon-continue:before {
   content: "\e60b";
 }
 .icon-prev:before {
@@ -702,8 +680,8 @@
 .icon-map:before {
   content: "\e689";
 }
-.icon-place:before,
-.icon-location:before {
+.icon-location:before,
+.icon-place:before {
   content: "\e90b";
 }
 .icon-more:before {
@@ -718,11 +696,9 @@
 .icon-tags:before {
   content: "\e91c";
 }
-[data-component="config"][data-theme-state="light"]:before,
 .icon-night:before {
   content: "\e929";
 }
-[data-component="config"][data-theme-state="dark"]:before,
 .icon-day:before {
   content: "\e9d4";
 }
@@ -807,79 +783,8 @@
 .icon-button:before {
   content: "\e91a";
 }
-.icon-bold:before {
-  content: "B";
-  font-weight: bold;
-}
-.icon-italic:before {
-  content: "I";
-  font-style: italic;
-}
-.icon-underline:before {
-  content: "U";
-  text-decoration: underline;
-}
-.icon-heading:before {
-  content: "H";
-}
-.icon-paragraph:before {
-  content: "P";
-}
-.icon-fontfamily:before {
-  content: "A";
-}
-.icon-minus:before {
-  content: "-";
-}
-.icon-plus:before {
-  content: "+";
-}
-.icon-omega:before {
-  content: "Ω";
-}
-.icon-strikethrough:before {
-  content: "S";
-  text-decoration: line-through;
-}
-.icon-minus:before,
-.icon-plus:before {
-  font-family: monospace !important;
-  font-weight: 700;
-}
-.icon-superscript:before {
-  content: "A²";
-}
-.icon-subscript:before {
-  content: "A₂";
-}
-.icon-ltr:before {
-  content: "LTR";
-  font-size: 0.6em;
-  letter-spacing: 0.02em;
-}
-.icon-rtl:before {
-  content: "RTL";
-  font-size: 0.6em;
-  letter-spacing: 0.02em;
-}
-.icon-strikethrough:before,
-.icon-underline:before,
-.icon-italic:before,
-.icon-bold:before,
-.icon-heading:before,
-.icon-paragraph:before,
-.icon-fontfamily:before,
-.icon-superscript:before,
-.icon-subscript:before,
-.icon-ltr:before,
-.icon-rtl:before {
-  font-family: Arial !important;
-}
-.icon-amp:before {
-  content: "⚡";
-}
-.icon-zoom-reset:before,
-.icon-search:before {
+.icon-search:before,
+.icon-zoom-reset:before {
   content: "\e986";
 }
 .icon-zoom-in:before {
@@ -1005,6 +910,109 @@
 .icon-border_vertical:before {
   content: "\e961";
 }
-.icon-mention {
-  content: "\e9xx";
+/* END vector-font icomoon */
+
+/* กฎที่เขียนมือ: สไตล์ร่วมของไอคอน, selector อื่นที่ใช้รูปในฟอนต์, ไอคอนตัวอักษร */
+[class^="icon-"],
+[class*=" icon-"] {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+[data-component="config"]:before,
+[class^="icon-"]:before,
+[class*=" icon-"]:before {
+  font-family: 'icomoon' !important;
+  speak: never;
+  font-style: normal;
+  font-weight: normal;
+  font-variant: normal;
+  text-transform: none;
+  min-width: 1em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+[data-component="config"][data-theme-state="light"]:before {
+  content: "\e929";
+}
+[data-component="config"][data-theme-state="dark"]:before {
+  content: "\e9d4";
+}
+.icon-bold:before {
+  content: "B";
+  font-weight: bold;
+}
+.icon-italic:before {
+  content: "I";
+  font-style: italic;
+}
+.icon-underline:before {
+  content: "U";
+  text-decoration: underline;
+}
+.icon-heading:before {
+  content: "H";
+}
+.icon-paragraph:before {
+  content: "P";
+}
+.icon-fontfamily:before {
+  content: "A";
+}
+.icon-minus:before {
+  content: "-";
+}
+.icon-plus:before {
+  content: "+";
+}
+.icon-omega:before {
+  content: "Ω";
+}
+.icon-strikethrough:before {
+  content: "S";
+  text-decoration: line-through;
+}
+.icon-minus:before,
+.icon-plus:before {
+  font-family: monospace !important;
+  font-weight: 700;
+}
+.icon-superscript:before {
+  content: "A²";
+}
+.icon-subscript:before {
+  content: "A₂";
+}
+.icon-ltr:before {
+  content: "LTR";
+  font-size: 0.6em;
+  letter-spacing: 0.02em;
+}
+.icon-rtl:before {
+  content: "RTL";
+  font-size: 0.6em;
+  letter-spacing: 0.02em;
+}
+.icon-strikethrough:before,
+.icon-underline:before,
+.icon-italic:before,
+.icon-bold:before,
+.icon-heading:before,
+.icon-paragraph:before,
+.icon-fontfamily:before,
+.icon-superscript:before,
+.icon-subscript:before,
+.icon-ltr:before,
+.icon-rtl:before {
+  font-family: Arial !important;
+}
+.icon-amp:before {
+  content: "⚡";
+}
+.icon-mention:before {
+  content: "@";
+  font-family: Arial !important;
 }
