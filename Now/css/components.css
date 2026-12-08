@@ -680,7 +680,6 @@ input[data-custom-password-field="true"]::-webkit-credentials-auto-fill-button {
   margin-right: 0;
   min-width: auto !important;
   min-height: auto;
-  line-height: 0.3;
   position: relative;
   font-size: 2em;
   width: 0.6em;

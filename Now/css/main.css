@@ -3,6 +3,8 @@
  * Imports all CSS components in the correct order
  * Created: 23-11-2025
  */
+@import 'fonts/sarabun.css';
+@import 'fonts/kanit.css';
 @import 'variables.css';
 @import 'theme-dark.css';
 @import 'reset.css';
@@ -26,3 +28,4 @@
 @import 'calendar.css';
 @import 'components.css';
 @import 'utilities.css';
+@import 'icons.css';

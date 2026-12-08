@@ -779,7 +779,8 @@ body.rte-fullscreen-active {
   }
 }
 /* ===== RTE Icons - Using System icomoon Font ===== */
-/* Toolbar icons use system icon font from fonts.css */
+/* Toolbar icons: glyphs from the icomoon font in Now/css/fonts.css, letter icons
+   (B, I, U, H, LTR ...) from Now/css/icons.css (part of now.core.min.css) */
 .rte-icon {
   display: inline-flex;
   align-items: center;

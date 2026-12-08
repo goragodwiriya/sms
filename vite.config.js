@@ -123,6 +123,13 @@ if (!targetConfig) {
 }
 
 export default defineConfig({
+  experimental: {
+    // Font files a stylesheet asks for with url(...?no-inline) are emitted next to the
+    // CSS in Now/dist; write their URLs relative to the CSS so the site works from any folder.
+    renderBuiltUrl(filename, {hostType}) {
+      return hostType === 'css' ? `./${filename}` : undefined;
+    }
+  },
   define: {
     __NOW_FRAMEWORK_GLOBALS__: JSON.stringify(frameworkGlobals)
   },
@@ -139,6 +146,12 @@ export default defineConfig({
       fileName: () => targetConfig.name
     },
     outDir: targetConfig.outDir || 'Now/dist',
+    rollupOptions: {
+      output: {
+        // Fonts go to Now/dist/fonts/ (Sarabun and Kanit of now.core.min.css)
+        assetFileNames: (asset) => /\.(woff2?|ttf|otf)$/.test(asset.names?.[0] || '') ? 'fonts/[name][extname]' : '[name][extname]'
+      }
+    },
     sourcemap: true,
     minify: 'terser',
     terserOptions: {

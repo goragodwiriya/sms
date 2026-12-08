@@ -1,17 +1,22 @@
-/* ฟอนต์เก็บไว้ในโปรเจ็คเอง ไม่ดึงจาก Google Fonts ระบบจึงใช้งานได้แบบออฟไลน์
-   (ของเดิมโหลดครบ 16 น้ำหนักรวมตัวเอียงทุกครั้งที่เปิดหน้าเว็บ ทั้งที่ใช้จริงไม่กี่น้ำหนัก) */
-@import url('fonts/sarabun.css');
-@import url('fonts/kanit.css');
-
-/* ไอคอน icomoon — ช่วง BEGIN/END สร้างโดย Vector Font (tools/vector) จาก selection.json ห้ามแก้ด้วยมือ
-   เพิ่ม/แก้ไอคอนในโปรแกรม แล้วสั่ง "นำไปใช้กับโปรเจ็ค" (vector-font deploy) · กฎที่เขียนมืออยู่หลังช่วงนี้ */
-/* BEGIN vector-font icomoon */
+/* สร้างโดย Kanok จาก selection.json — ห้ามแก้ด้วยมือ deploy ครั้งต่อไปจะเขียนทับทั้งไฟล์
+   การจัดวาง, selector อื่นที่ใช้รูปในฟอนต์ และไอคอนตัวอักษร ให้เขียนในไฟล์อื่น */
 @font-face {
   font-family: 'icomoon';
-  src: url('fonts/icomoon.woff2?a1cca3da') format('woff2');
+  src: url('fonts/icomoon.woff2?bc704b3e') format('woff2');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
+}
+:where([class^="icon-"], [class*=" icon-"]):before {
+  font-family: 'icomoon' !important;
+  speak: never;
+  font-style: normal;
+  font-weight: normal;
+  font-variant: normal;
+  text-transform: none;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 .icon-motorcycle:before {
   content: "\e967";
@@ -909,110 +914,4 @@
 }
 .icon-border_vertical:before {
   content: "\e961";
-}
-/* END vector-font icomoon */
-
-/* กฎที่เขียนมือ: สไตล์ร่วมของไอคอน, selector อื่นที่ใช้รูปในฟอนต์, ไอคอนตัวอักษร */
-[class^="icon-"],
-[class*=" icon-"] {
-  display: inline-flex;
-  gap: var(--space-1);
-}
-[data-component="config"]:before,
-[class^="icon-"]:before,
-[class*=" icon-"]:before {
-  font-family: 'icomoon' !important;
-  speak: never;
-  font-style: normal;
-  font-weight: normal;
-  font-variant: normal;
-  text-transform: none;
-  min-width: 1em;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-}
-[data-component="config"][data-theme-state="light"]:before {
-  content: "\e929";
-}
-[data-component="config"][data-theme-state="dark"]:before {
-  content: "\e9d4";
-}
-.icon-bold:before {
-  content: "B";
-  font-weight: bold;
-}
-.icon-italic:before {
-  content: "I";
-  font-style: italic;
-}
-.icon-underline:before {
-  content: "U";
-  text-decoration: underline;
-}
-.icon-heading:before {
-  content: "H";
-}
-.icon-paragraph:before {
-  content: "P";
-}
-.icon-fontfamily:before {
-  content: "A";
-}
-.icon-minus:before {
-  content: "-";
-}
-.icon-plus:before {
-  content: "+";
-}
-.icon-omega:before {
-  content: "Ω";
-}
-.icon-strikethrough:before {
-  content: "S";
-  text-decoration: line-through;
-}
-.icon-minus:before,
-.icon-plus:before {
-  font-family: monospace !important;
-  font-weight: 700;
-}
-.icon-superscript:before {
-  content: "A²";
-}
-.icon-subscript:before {
-  content: "A₂";
-}
-.icon-ltr:before {
-  content: "LTR";
-  font-size: 0.6em;
-  letter-spacing: 0.02em;
-}
-.icon-rtl:before {
-  content: "RTL";
-  font-size: 0.6em;
-  letter-spacing: 0.02em;
-}
-.icon-strikethrough:before,
-.icon-underline:before,
-.icon-italic:before,
-.icon-bold:before,
-.icon-heading:before,
-.icon-paragraph:before,
-.icon-fontfamily:before,
-.icon-superscript:before,
-.icon-subscript:before,
-.icon-ltr:before,
-.icon-rtl:before {
-  font-family: Arial !important;
-}
-.icon-amp:before {
-  content: "⚡";
-}
-.icon-mention:before {
-  content: "@";
-  font-family: Arial !important;
 }
