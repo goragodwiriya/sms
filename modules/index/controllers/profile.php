@@ -221,6 +221,9 @@ class Controller extends ApiController
                     // Name of file to upload
                     if (isset(self::$cfg->member_images[$item])) {
                         $image = $save['id'].self::$cfg->stored_img_type;
+                        if (File::makeDirectory($dir.$item.'/') && in_array($item, ApiController::PRIVATE_IMAGES, true)) {
+                            ApiController::protectFolder($item);
+                        }
                         if (!File::makeDirectory($dir.$item.'/')) {
                             // The directory cannot be created.
                             $errors[$item] = Language::replace('Directory %s cannot be created or is read-only.', DATA_FOLDER.$item.'/');
@@ -300,6 +303,52 @@ class Controller extends ApiController
     public function removeSignature(Request $request)
     {
         return $this->removeMemberImage($request, 'signature');
+    }
+
+    /**
+     * GET api/index/profile/image?f=signature/<id>.<ext> — รูปของสมาชิกที่ไม่เปิดตรงจากเว็บ (Gcms\Api::PRIVATE_IMAGES)
+     * เปิดได้เฉพาะเจ้าของ และผู้ที่แก้ไขบัญชีนั้นได้ (Index\Users\Model::canEdit)
+     *
+     * @param Request $request
+     *
+     * @return Response
+     */
+    public function image(Request $request)
+    {
+        try {
+            ApiController::validateMethod($request, 'GET');
+            $login = $this->authenticateRequest($request);
+            if (!$login) {
+                return $this->errorResponse('Unauthorized', 401);
+            }
+            $exts = implode('|', array_map(fn($ext) => preg_quote($ext, '/'), self::storedImageTypes()));
+            if (!preg_match('/^('.implode('|', ApiController::PRIVATE_IMAGES).')\/(\d+)('.$exts.')$/', $request->get('f')->toString(), $match)) {
+                return $this->errorResponse('No data available', 404);
+            }
+            $userId = (int) $match[2];
+            if ((int) $login->id !== $userId && !\Index\Users\Model::canEdit($login, $userId)) {
+                return $this->errorResponse('Permission required', 403);
+            }
+            $file = ROOT_PATH.DATA_FOLDER.$match[1].'/'.$userId.$match[3];
+            if (!is_file($file)) {
+                return $this->errorResponse('No data available', 404);
+            }
+            $mime = function_exists('mime_content_type') ? (string) mime_content_type($file) : '';
+            if (strpos($mime, 'image/') !== 0) {
+                return $this->errorResponse('No data available', 404);
+            }
+            while (ob_get_level()) {
+                ob_end_clean();
+            }
+            header('Content-Type: '.$mime);
+            header('Content-Length: '.filesize($file));
+            header('Cache-Control: private, no-store');
+            header('X-Content-Type-Options: nosniff');
+            readfile($file);
+            exit;
+        } catch (\Throwable $e) {
+            return $this->handleException($e);
+        }
     }
 
     /**

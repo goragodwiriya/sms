@@ -146,8 +146,38 @@ class Api extends \Kotchasan\ApiController
     public static function getAvatarUrl($id, $type = 'avatar')
     {
         $file = self::storedImage($type.'/'.$id);
+        if ($file === null) {
+            return null;
+        }
+        if (in_array($type, self::PRIVATE_IMAGES, true)) {
+            // รูปลายเซ็นไม่เปิดตรงจากเว็บ (datas/signature/.htaccess) — เปิดผ่าน api/index/profile/image ที่ตรวจสิทธิ์
+            // ลงท้าย URL ด้วย <type>/<id>.<ext> ให้ remove-<type> อ่านรหัสผู้ใช้ได้เหมือนเดิม
+            self::protectFolder($type);
 
-        return $file === null ? null : WEB_URL.DATA_FOLDER.$file;
+            return WEB_URL.'api/index/profile/image?t='.filemtime(ROOT_PATH.DATA_FOLDER.$file).'&f='.$file;
+        }
+
+        return WEB_URL.DATA_FOLDER.$file;
+    }
+
+    /**
+     * ชนิดรูปของสมาชิกที่ห้ามเปิดตรงจากเว็บ
+     */
+    const PRIVATE_IMAGES = ['signature'];
+
+    /**
+     * ปิดการเปิดไฟล์ตรงใต้ DATA_FOLDER/<folder>/ (Apache · nginx ต้องตั้ง location เอง)
+     *
+     * @param string $folder
+     *
+     * @return void
+     */
+    public static function protectFolder($folder)
+    {
+        $dir = ROOT_PATH.DATA_FOLDER.$folder.'/';
+        if (is_dir($dir) && !is_file($dir.'.htaccess')) {
+            @file_put_contents($dir.'.htaccess', "# เปิดผ่านโปรแกรมที่ตรวจสิทธิ์เท่านั้น\nRequire all denied\n");
+        }
     }
 
     /**

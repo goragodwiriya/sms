@@ -228,6 +228,12 @@ class Table extends \Kotchasan\ApiController
                 $type = 'csv';
             }
 
+            // ส่งออกเป็นไฟล์ต้องมีสิทธิ์ส่งออก (config export_permission) — การพิมพ์ใช้สิทธิ์ดูตามเดิม
+            $exportCheck = $this->checkExportAuthorization($request, $login, $type);
+            if ($exportCheck !== true) {
+                return $exportCheck;
+            }
+
             // Convert type to method name: csv → handleCsvExport
             $methodName = 'handle'.$this->actionToMethodName($type).'Export';
 
@@ -239,6 +245,26 @@ class Table extends \Kotchasan\ApiController
         } catch (\Throwable $e) {
             return $this->handleException($e);
         }
+    }
+
+    /**
+     * สิทธิ์ส่งออกเป็นไฟล์ — config export_permission (ว่าง = ใช้สิทธิ์เดียวกับการดูตาราง)
+     * ชนิดที่ไม่ใช่ไฟล์ (print) ผ่านเสมอ · override ได้ในตารางที่ต้องการกฎของตัวเอง
+     *
+     * @param Request $request
+     * @param object  $login
+     * @param string  $type ชนิดการส่งออก (csv xlsx excel pdf json print ...)
+     *
+     * @return true|\Kotchasan\Http\Response
+     */
+    protected function checkExportAuthorization(Request $request, $login, string $type)
+    {
+        $permission = (string) (self::$cfg->export_permission ?? '');
+        if ($permission === '' || $type === 'print') {
+            return true;
+        }
+
+        return \Gcms\Api::hasPermission($login, $permission) ? true : $this->errorResponse('Permission required', 403);
     }
 
     /**

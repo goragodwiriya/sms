@@ -119,8 +119,9 @@ class Model extends \Kotchasan\Model
     }
 
     /**
-     * URL ลายเซ็นของสมาชิก
+     * URL ลายเซ็นของสมาชิกสำหรับใส่ใน <img> ของเอกสาร
      *
+     * ลายเซ็นของสมาชิกเป็น data URI (โฟลเดอร์ datas/signature ไม่เปิดตรงจากเว็บ)
      * สมาชิกที่ยังไม่มีลายเซ็นของตัวเอง ใช้รูปลายเซ็นบริษัทแบบเดิมที่ยังค้างอยู่
      *
      * @param int $userId
@@ -129,9 +130,9 @@ class Model extends \Kotchasan\Model
      */
     public static function signatureUrl($userId)
     {
-        $own = static::signaturePath($userId);
-        if ((int) $userId > 0 && is_file(ROOT_PATH.$own)) {
-            return WEB_URL.$own;
+        $own = static::signatureData($userId);
+        if ($own !== '') {
+            return $own;
         }
         foreach (static::legacySignatures() as $legacy) {
             if (is_file(ROOT_PATH.$legacy)) {
@@ -140,6 +141,26 @@ class Model extends \Kotchasan\Model
         }
 
         return '';
+    }
+
+    /**
+     * รูปลายเซ็นในโปรไฟล์ของสมาชิกคนนั้นเองเป็น data URI สำหรับ <img> ของเอกสารพิมพ์
+     * (โฟลเดอร์ datas/signature ไม่เปิดตรงจากเว็บ · ไม่ใช้ลายเซ็นบริษัทแบบเดิมแทน)
+     *
+     * @param int $userId
+     *
+     * @return string ค่าว่างถ้าไม่มีรูป
+     */
+    public static function signatureData($userId)
+    {
+        $path = ROOT_PATH.static::signaturePath($userId);
+        if ((int) $userId <= 0 || !is_file($path)) {
+            return '';
+        }
+        \Gcms\Api::protectFolder('signature');
+        $mime = function_exists('mime_content_type') ? (string) mime_content_type($path) : '';
+
+        return strpos($mime, 'image/') === 0 ? 'data:'.$mime.';base64,'.base64_encode((string) file_get_contents($path)) : '';
     }
 
     /**
