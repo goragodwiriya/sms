@@ -261,6 +261,65 @@ td > .switch-control {
     transition: none !important;
   }
 }
+/* Choice chips: a few options shown all at once, each a pill that toggles the real
+   checkbox (or radio) hidden inside it — <label class="choice-chip"><input><span>text</span></label> */
+.choice-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+.choice-chip {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+  user-select: none;
+}
+.choice-chip input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.choice-chip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.95rem;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 999px;
+  line-height: 1.2;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.choice-chip span::before {
+  content: '';
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  opacity: 0.5;
+}
+.choice-chip:hover span {
+  border-color: var(--color-primary);
+}
+.choice-chip input:checked + span {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+}
+.choice-chip input:checked + span::before {
+  content: '✓';
+  width: auto;
+  height: auto;
+  border: 0;
+  opacity: 1;
+  font-weight: 700;
+}
+.choice-chip input:focus-visible + span {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
 /* Password strength bar styles */
 .password-strength {
   margin-top: 0.5rem;
