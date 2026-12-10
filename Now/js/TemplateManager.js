@@ -3926,8 +3926,26 @@ const TemplateManager = {
 
           // initTable() sets the table up (or replaces an older one with the same
           // id) on the spot; when it cannot, it says why and trying again would
-          // only repeat that, so there is no retry
-          if (ensureTableReady()) {
+          // only repeat that, so there is no retry — except for a table that is
+          // not in the document yet (a modal renders its template off-DOM and
+          // inserts it afterwards): that one is set up once it is inserted
+          if (!el.isConnected) {
+            const binding = el._bindBinding;
+            let waited = 0;
+            binding.retryTimer = setInterval(() => {
+              waited += 50;
+              if (el.isConnected) {
+                clearRetryTimer();
+                if (ensureTableReady()) {
+                  setTableData();
+                } else {
+                  console.warn(`[TemplateManager] Table '${tableId}' could not be set up; its bound data is not shown`);
+                }
+              } else if (waited >= 5000) {
+                clearRetryTimer();
+              }
+            }, 50);
+          } else if (ensureTableReady()) {
             setTableData();
           } else {
             console.warn(`[TemplateManager] Table '${tableId}' could not be set up; its bound data is not shown`);
