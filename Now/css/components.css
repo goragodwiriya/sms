@@ -316,6 +316,13 @@ td > .switch-control {
   opacity: 1;
   font-weight: 700;
 }
+.choice-chip input:disabled + span {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.choice-chip:has(input:disabled) {
+  cursor: not-allowed;
+}
 .choice-chip input:focus-visible + span {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
