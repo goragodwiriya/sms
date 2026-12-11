@@ -12,6 +12,17 @@ namespace Kotchasan;
 class Password
 {
     /**
+     * bcrypt cost used by hash(), and the cost needsRehash() expects.
+     *
+     * 10 is the minimum OWASP recommends. Each step doubles the work: on a
+     * 2-core server cost 12 took ~0.4 s of CPU per login, so a few thousand
+     * people signing in together (a registration opening) queued for minutes;
+     * cost 10 is about four times faster. A hash stored with another cost
+     * still verifies, and needsRehash() asks for it to be stored again.
+     */
+    const COST = 10;
+
+    /**
      * Decrypts a string.
      *
      * Decodes the given string using the provided password.
@@ -106,7 +117,7 @@ class Password
      *
      * The password is first keyed with the site's password_key (HMAC-SHA256) so a
      * leaked database alone is not enough to attack it, then hashed with bcrypt
-     * (cost 12) through password_hash(). The result is a standard 60-character
+     * (cost self::COST) through password_hash(). The result is a standard 60-character
      * "$2y$..." string, and the only form verify() accepts.
      *
      * @param string $password    Plain-text password
@@ -116,7 +127,7 @@ class Password
      */
     public static function hash($password, $passwordKey)
     {
-        return password_hash(self::pepper($password, $passwordKey), PASSWORD_BCRYPT, ['cost' => 12]);
+        return password_hash(self::pepper($password, $passwordKey), PASSWORD_BCRYPT, ['cost' => self::COST]);
     }
 
     /**
@@ -203,7 +214,7 @@ class Password
 
     /**
      * Whether a stored hash should be replaced by hash() once the plain password is
-     * known: bcrypt with an outdated cost (verify() accepts it, store it again after
+     * known: bcrypt with a cost other than self::COST (verify() accepts it, store it again after
      * the login), or a sha1 form of an earlier version.
      *
      * @param string $stored
@@ -212,7 +223,7 @@ class Password
      */
     public static function needsRehash($stored)
     {
-        return self::isLegacyHash($stored) || password_needs_rehash((string) $stored, PASSWORD_BCRYPT, ['cost' => 12]);
+        return self::isLegacyHash($stored) || password_needs_rehash((string) $stored, PASSWORD_BCRYPT, ['cost' => self::COST]);
     }
 
     /**

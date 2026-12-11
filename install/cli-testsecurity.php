@@ -79,7 +79,11 @@ echo "\n== U1 Kotchasan\\Password: bcrypt ที่ผสม password_key เท
 include_once $appRoot.'Kotchasan/Password.php';
 $key = 'site-password-key';
 $hash = \Kotchasan\Password::hash('Secret-1234', $key);
-check('hash() คืน bcrypt ($2y$, 60 ตัว) ไม่ใช่ sha1', strpos($hash, '$2y$12$') === 0 && strlen($hash) === 60, $hash);
+check('hash() คืน bcrypt ($2y$, 60 ตัว) ไม่ใช่ sha1', strpos($hash, sprintf('$2y$%02d$', \Kotchasan\Password::COST)) === 0 && strlen($hash) === 60, $hash);
+// hash ที่รุ่นก่อนเก็บด้วย cost 12 ยังล็อกอินได้ และถูกบันทึกใหม่ด้วย Password::COST
+$cost12 = password_hash(hash_hmac('sha256', 'Secret-1234', $key), PASSWORD_BCRYPT, ['cost' => 12]);
+check('hash cost 12 ของรุ่นก่อน: verify() ผ่าน · needsRehash() = true', \Kotchasan\Password::verify('Secret-1234', $cost12, '', $key)
+    && \Kotchasan\Password::needsRehash($cost12));
 check('hash() สองครั้งได้ค่าต่างกัน (salt ใน bcrypt)', \Kotchasan\Password::hash('Secret-1234', $key) !== $hash);
 check('verify() รหัสถูก → true · ผิด → false · key อื่น → false', \Kotchasan\Password::verify('Secret-1234', $hash, 'ignored', $key)
     && !\Kotchasan\Password::verify('Secret-1235', $hash, 'ignored', $key) && !\Kotchasan\Password::verify('Secret-1234', $hash, 'ignored', 'other-key'));
