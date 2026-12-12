@@ -62,6 +62,14 @@ class FileCache implements CacheInterface
     protected int $gcProbability = 100;
 
     /**
+     * True for the per-user folder in the system temp directory (no path given
+     * and no DATA_FOLDER): there, only files of this process user are read.
+     *
+     * @var bool
+     */
+    protected bool $private = false;
+
+    /**
      * Constructor.
      *
      * @param string|null $path The cache directory path. Defaults to DATA_FOLDER/cache/
@@ -78,7 +86,7 @@ class FileCache implements CacheInterface
                 // A folder of this user only: a shared /tmp/kotchasan_cache let anyone on
                 // the machine plant cache files that unserialize() turns into objects
                 $path = sys_get_temp_dir().'/kotchasan_cache_'.self::processUser().'/';
-                $private = true;
+                $this->private = true;
             }
         }
 
@@ -87,7 +95,7 @@ class FileCache implements CacheInterface
 
         // Create cache directory if it doesn't exist
         if (!is_dir($this->path)) {
-            @mkdir($this->path, empty($private) ? 0755 : 0700, true);
+            @mkdir($this->path, $this->private ? 0700 : 0755, true);
         }
 
         // Run automatic garbage collection
@@ -382,9 +390,15 @@ class FileCache implements CacheInterface
      */
     protected function readFile(string $filename)
     {
-        // A cache file someone else owns is not this process's: never unserialized
-        if (function_exists('posix_geteuid') && @fileowner($filename) !== posix_geteuid()) {
-            return false;
+        // A cache file someone else owns is not this process's: never unserialized.
+        // Outside the private temp folder, a file with the same owner as the cache folder
+        // is ours too: filesystems that keep no ownership (NTFS, exFAT, CIFS mounts) report
+        // one owner for every file, never the PHP user, and every read used to miss
+        if (function_exists('posix_geteuid')) {
+            $owner = @fileowner($filename);
+            if ($owner !== posix_geteuid() && ($this->private || $owner === false || $owner !== @fileowner($this->path))) {
+                return false;
+            }
         }
 
         $content = @file_get_contents($filename);
