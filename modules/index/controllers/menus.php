@@ -52,7 +52,7 @@ class Controller extends \Gcms\Controller
                     'icon' => 'icon-cog'
                 ],
                 [
-                    'title' => 'Company Settings',
+                    'title' => 'Organization Settings',
                     'url' => '/company-settings',
                     'icon' => 'icon-office'
                 ],

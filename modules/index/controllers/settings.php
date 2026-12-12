@@ -23,6 +23,11 @@ use Kotchasan\Validator;
 class Controller extends ApiController
 {
     /**
+     * รูปที่หน้าตั้งค่าอัปโหลด/ลบได้ (ชื่อไฟล์ใต้ DATA_FOLDER/images/ ไม่มีนามสกุล)
+     */
+    const IMAGE_ITEMS = ['logo', 'bg_image', 'company_logo', 'company_stamp', 'login_image', 'dashboard_image', 'site_logo', 'pwa_icon', 'screenshot'];
+
+    /**
      * รายชื่อค่าตั้งค่าที่ห้ามส่งกลับไปแสดงบนหน้าจอ
      *
      * คีย์ที่อยู่ในรายการนี้จะถูกแทนที่ด้วยค่าว่างในทุก response ของหน้าตั้งค่า
@@ -367,6 +372,13 @@ class Controller extends ApiController
         // Company stamp
         $result['company_stamp'] = self::imageField('company_stamp', 'Company stamp');
 
+        // รูปหน้า login (ครึ่งจอข้างฟอร์ม) และรูป banner บนหน้า dashboard
+        $result['login_image'] = self::imageField('login_image', 'Login page picture');
+        $result['dashboard_image'] = self::imageField('dashboard_image', 'Dashboard picture');
+
+        // หน่วยงานที่ไม่ออกเอกสารการเงิน (config company_documents = 0) ไม่ต้องเห็นช่องเหล่านั้น
+        $result['company_documents'] = !isset(self::$cfg->company_documents) || !empty(self::$cfg->company_documents);
+
         return $result;
     }
 
@@ -531,6 +543,30 @@ class Controller extends ApiController
     public function removeCompanyStamp(Request $request)
     {
         return $this->removeImage($request, 'company_stamp');
+    }
+
+    /**
+     * Remove the login page picture
+     *
+     * @param Request $request
+     *
+     * @return mixed
+     */
+    public function removeLoginImage(Request $request)
+    {
+        return $this->removeImage($request, 'login_image');
+    }
+
+    /**
+     * Remove the dashboard banner picture
+     *
+     * @param Request $request
+     *
+     * @return mixed
+     */
+    public function removeDashboardImage(Request $request)
+    {
+        return $this->removeImage($request, 'dashboard_image');
     }
 
     /**
@@ -2201,13 +2237,15 @@ class Controller extends ApiController
         $dir = ROOT_PATH.DATA_FOLDER.'images/';
         // อัปโหลดไฟล์
         foreach ($request->getUploadedFiles() as $item => $file) {
-            if (in_array($item, ['logo', 'bg_image', 'company_logo', 'company_stamp', 'site_logo', 'pwa_icon', 'screenshot'])) {
+            if (in_array($item, self::IMAGE_ITEMS, true)) {
                 if (!File::makeDirectory($dir)) {
                     // The directory cannot be created.
                     $errors[$item] = Language::replace('Directory %s cannot be created or is read-only.', DATA_FOLDER.'images/');
                 } elseif ($file->hasUploadFile()) {
                     try {
-                        $file->resizeImage(self::$cfg->img_typies, $dir, $item.self::$cfg->stored_img_type, self::$cfg->stored_img_size);
+                        // รูปหน้า login / banner dashboard แสดงใหญ่ จึงเก็บกว้างกว่ารูปทั่วไป
+                        $width = in_array($item, ['login_image', 'dashboard_image'], true) ? (int) (self::$cfg->cover_img_size ?? 1920) : self::$cfg->stored_img_size;
+                        $file->resizeImage(self::$cfg->img_typies, $dir, $item.self::$cfg->stored_img_type, $width);
                         // รูปเดิมที่เป็นนามสกุลอื่น (บันทึกก่อนเปลี่ยน stored_img_type) ไม่ใช้แล้ว
                         // ลบทิ้ง ไม่งั้นลบรูปใหม่ทีหลังแล้วรูปเก่าจะโผล่กลับมาแทน
                         self::removeStoredImage('images/'.$item, true);
@@ -2265,8 +2303,7 @@ class Controller extends ApiController
     {
         try {
             // Whitelist allowed image types to prevent path traversal
-            $allowedItems = ['logo', 'bg_image', 'company_logo', 'company_stamp', 'site_logo', 'pwa_icon', 'screenshot'];
-            if (!in_array($item, $allowedItems, true)) {
+            if (!in_array($item, self::IMAGE_ITEMS, true)) {
                 return $this->errorResponse('Invalid image type', 400);
             }
 

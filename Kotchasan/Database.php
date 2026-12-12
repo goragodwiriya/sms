@@ -678,11 +678,15 @@ class Database
      */
     public function transaction(callable $callback)
     {
-        $this->beginTransaction();
+        if (!$this->beginTransaction()) {
+            throw new DatabaseException('Unable to start database transaction');
+        }
 
         try {
             $result = $callback($this);
-            $this->commit();
+            if (!$this->commit()) {
+                throw new DatabaseException('Unable to commit database transaction');
+            }
 
             return $result;
         } catch (\Throwable $e) {

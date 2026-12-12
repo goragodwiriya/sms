@@ -9,6 +9,13 @@
       <p data-i18n>{LNG_Overview}</p>
     </div>
   </header>
+  <!-- banner — รูปหน้า dashboard จากหน้าตั้งค่าหน่วยงาน ทับด้วยชื่อหน่วยงาน (ไม่มีรูป = ไม่มี banner) -->
+  <div class="dashboard-banner" data-if="has_banner" data-style="backgroundImage:url({{banner.image}})">
+    <div class="dashboard-banner-text" data-if="banner.title">
+      <strong data-text="banner.title"></strong>
+      <span data-if="banner.subtitle" data-text="banner.subtitle"></span>
+    </div>
+  </div>
   <!-- การ์ด — ข้อมูลล้วนจาก hook initDashboardCards (สัญญาอยู่ที่ modules/index/controllers/dashboard.php)
          value ตัวเลขดิบ (decimals 0/2) · title_month 'Y-m' ต่อท้ายชื่อเป็นเดือน ปี · hint เป็นชิ้นส่วน
          {text} {number} {decimal} {percent} {date} ที่หน้านี้จัดรูปและแปลเอง — เปลี่ยนตามภาษาเมื่อสลับภาษา -->

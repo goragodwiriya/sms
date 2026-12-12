@@ -4,7 +4,7 @@
 :root {
   --auth-shadow: 0 24px 48px -16px rgba(15, 23, 42, 0.18), 0 8px 24px -12px rgba(15, 23, 42, 0.12);
   --color-primary: #4361ee;
-  --topbar-height: 72px;
+  --topbar-height: 78px;
   --sidebar-color-text: #FFF;
   --auth-bg: var(--color-background);
   --bg_image: linear-gradient(145deg, var(--color-primary) 0%, var(--color-info) 100%);
@@ -81,7 +81,8 @@ a:hover {
   transition: transform 0.35s var(--ease-out);
 }
 .sidebar-header {
-  padding: 1rem;
+  padding: 0 1rem;
+  height: var(--topbar-height);
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   display: flex;
   align-items: center;
@@ -472,8 +473,92 @@ a:hover {
   flex-direction: column;
   gap: var(--space-8);
 }
+.auth-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
 .auth-form fieldset {
   margin-bottom: 0 !important;
+}
+/* หน้า login ที่มีรูป (ตั้งค่าหน่วยงาน): การ์ดแบ่งครึ่ง รูปซ้าย ฟอร์มขวา */
+.auth-card:has(.auth-media) {
+  max-width: 1040px;
+  padding: 0;
+}
+.auth-form:has(.auth-media) {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0;
+}
+.auth-form:has(.auth-media) .auth-body {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  padding: 2.5rem;
+}
+.auth-media {
+  position: relative;
+  flex: 1.15 1 0;
+  min-width: 0;
+  min-height: 560px;
+  display: flex;
+  align-items: flex-end;
+  background-color: var(--color-surface);
+  background-size: cover;
+  background-position: center;
+}
+/* โลโก้วางบนป้ายพื้นขาว เห็นชัดเสมอไม่ว่าโลโก้สีอะไรหรือรูปพื้นหลังมืด/สว่างแค่ไหน */
+.auth-media-logo {
+  display: block;
+  box-sizing: content-box;
+  max-width: 180px;
+  max-height: 72px;
+  padding: 0.6rem;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 1rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+.auth-media-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 3rem 2rem 1.75rem;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.65), rgba(0, 0, 0, 0));
+  color: #fff;
+  font-size: 1.35rem;
+  line-height: 1.4;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+/* banner หน้า dashboard (ตั้งค่าหน่วยงาน) */
+.dashboard-banner {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 220px;
+  margin-bottom: var(--space-6);
+  border-radius: var(--border-radius-lg, 1rem);
+  overflow: hidden;
+  background-color: var(--color-surface);
+  background-size: cover;
+  background-position: center;
+}
+.dashboard-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 3rem 1.5rem 1.25rem;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0));
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.dashboard-banner-text strong {
+  font-size: 1.5rem;
+  line-height: 1.3;
 }
 .auth-form a:not(.auth-logo) {
   color: var(--color-primary);
@@ -1057,4 +1142,34 @@ td a {
 }
 [data-component="graph"] {
   height: 300px;
+}
+/* จอแคบ: รูปหน้า login เป็นแถบบนฟอร์ม banner dashboard เตี้ยลง */
+@media (max-width: 900px) {
+  .auth-form:has(.auth-media) {
+    flex-direction: column;
+  }
+  .auth-media {
+    flex: 0 0 auto;
+    min-height: 180px;
+  }
+  .auth-media-caption {
+    padding: 2rem 1.25rem 1rem;
+    font-size: 1.1rem;
+  }
+  .auth-media-logo {
+    max-width: 120px;
+    max-height: 48px;
+    padding: 0.45rem;
+  }
+  .auth-form:has(.auth-media) .auth-body {
+    padding: 1.5rem;
+  }
+  .dashboard-banner {
+    min-height: 150px;
+  }
+}
+@media (max-width: 600px) {
+  .auth-container:has(.auth-media) {
+    align-items: flex-start;
+  }
 }

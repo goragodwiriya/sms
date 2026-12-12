@@ -137,6 +137,15 @@ class Controller extends ApiController
         $img = self::storedImage('images/logo');
         $config['logo'] = $img === null ? WEB_URL.'images/logo.svg' : WEB_URL.DATA_FOLDER.$img;
 
+        // รูปหน้า login (หน้าตั้งค่าหน่วยงาน) ไม่มีรูป = หน้า login แบบการ์ดกลางจอเหมือนเดิม
+        $img = self::storedImage('images/login_image');
+        $config['login_image'] = $img === null ? '' : WEB_URL.DATA_FOLDER.$img.'?'.filemtime(ROOT_PATH.DATA_FOLDER.$img);
+        $company = is_array(self::$cfg->company ?? null) ? self::$cfg->company : [];
+        $config['organization_name'] = trim((string) ($company['name'] ?? ''));
+        // โลโก้บนรูป: โลโก้หน่วยงาน หรือโลโก้เว็บที่อัปโหลดไว้ (ไม่ใช้โลโก้ Now.js ค่าเริ่มต้น)
+        $img = self::storedImage('images/company_logo') ?? self::storedImage('images/logo');
+        $config['organization_logo'] = $img === null ? '' : WEB_URL.DATA_FOLDER.$img.'?'.filemtime(ROOT_PATH.DATA_FOLDER.$img);
+
         return $this->successResponse($config, 'Configuration loaded');
     }
 

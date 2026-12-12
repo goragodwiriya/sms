@@ -82,7 +82,18 @@ class Controller extends ApiController
                 ]);
             }
 
+            // banner บนหน้าแรก: รูปจากหน้าตั้งค่าหน่วยงาน ทับด้วยชื่อหน่วยงาน
+            $img = self::storedImage('images/dashboard_image');
+            $company = is_array(self::$cfg->company ?? null) ? self::$cfg->company : [];
+            $banner = $img === null ? null : [
+                'image' => WEB_URL.DATA_FOLDER.$img.'?'.filemtime(ROOT_PATH.DATA_FOLDER.$img),
+                'title' => trim((string) ($company['name'] ?? '')),
+                'subtitle' => trim((string) ($company['name_en'] ?? ''))
+            ];
+
             return $this->successResponse([
+                'banner' => $banner,
+                'has_banner' => $banner !== null,
                 'cards' => $cards,
                 'has_cards' => !empty($cards),
                 'blocks' => array_values($blocks),

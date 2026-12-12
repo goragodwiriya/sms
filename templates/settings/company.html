@@ -1,31 +1,32 @@
 <div class="card-groups">
   <header>
     <div>
-      <h1 class="icon-office" data-i18n>Company Settings</h1>
-      <p data-i18n>Configure company information for documents and reports</p>
+      <h1 class="icon-office" data-i18n>Organization Settings</h1>
+      <p data-i18n>Organization information, logo and the pictures on the login page and dashboard</p>
     </div>
   </header>
   <div class="content-body">
-    <!-- Company Settings Form -->
+    <!-- ตั้งค่าหน่วยงาน (ค่าเก็บใน config company เหมือนเดิม)
+         ช่องสำหรับเอกสารการเงินแสดงเมื่อ config company_documents ไม่ใช่ 0 -->
     <form data-form="company" action="api/index/settings/save" method="POST" data-ajax-submit="true" data-load-api="api/index/settings/company" data-confirm="Confirm save"
           enctype="multipart/form-data">
       <fieldset>
-        <legend class="icon-info" data-i18n>Company Information</legend>
+        <legend class="icon-info" data-i18n>Organization Information</legend>
         <div class="form-group">
           <div class="width50">
-            <label for="company_name" data-i18n>{LNG_Company Name} (Thai)</label>
+            <label for="company_name" data-i18n>{LNG_Organization name} (Thai)</label>
             <span class="form-control icon-office">
               <input type="text" id="company_name" name="company_name" maxlength="255" data-attr="value:company_name" required>
             </span>
           </div>
           <div class="width50">
-            <label for="company_name_en" data-i18n>{LNG_Company Name} (English)</label>
+            <label for="company_name_en" data-i18n>{LNG_Organization name} (English)</label>
             <span class="form-control icon-office">
               <input type="text" id="company_name_en" name="company_name_en" maxlength="255" data-attr="value:company_name_en">
             </span>
           </div>
         </div>
-        <div class="form-group">
+        <div class="form-group" data-if="company_documents">
           <div class="width50">
             <label for="company_branch" data-i18n>{LNG_Branch}</label>
             <span class="form-control icon-office">
@@ -75,7 +76,7 @@
           </div>
         </div>
       </fieldset>
-      <fieldset>
+      <fieldset data-if="company_documents">
         <!-- ข้อมูลชุดนี้ไปโผล่บนเอกสารที่พิมพ์ออก (ใบแจ้งหนี้/ใบเสร็จ/ซองจดหมาย) -->
         <legend class="icon-print" data-i18n>{LNG_Pictures for a receipt}</legend>
         <div class="form-group">
@@ -122,20 +123,43 @@
         <legend class="icon-image" data-i18n>Logo & Stamp</legend>
         <div class="form-group">
           <div class="width50">
-            <label for="company_logo" data-i18n>Company Logo</label>
+            <label for="company_logo" data-i18n>Organization logo</label>
             <span class="form-control icon-image">
               <input type="file" id="company_logo" name="company_logo" data-files="company_logo" data-preview="true" data-allow-remove-existing="true"
                      data-action-url="api/index/settings/remove-company-logo" data-file-reference="url" accept="image/*">
             </span>
-            <div class="comment" id="result_company_logo"> {LNG_Browse image uploaded, type} jpg, jpeg, png, webp </div>
+            <div class="comment" id="result_company_logo"> {LNG_Browse image uploaded, type} jpg, jpeg, png, webp · {LNG_Shown on the login page picture and on printed documents}</div>
           </div>
-          <div class="width50">
+          <div class="width50" data-if="company_documents">
             <label for="company_stamp" data-i18n>Company Stamp</label>
             <span class="form-control icon-image">
               <input type="file" id="company_stamp" name="company_stamp" data-files="company_stamp" data-preview="true" data-allow-remove-existing="true"
                      data-action-url="api/index/settings/remove-company-stamp" data-file-reference="url" accept="image/*">
             </span>
             <div class="comment" id="result_company_stamp"> {LNG_Browse image uploaded, type} jpg, jpeg, png, webp </div>
+          </div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <!-- รูปหน้า login แสดงครึ่งจอข้างฟอร์ม (มือถือเป็นแถบบนฟอร์ม) · รูปหน้า dashboard เป็น banner ทับด้วยชื่อหน่วยงาน
+             ไม่มีรูป = หน้า login แบบการ์ดกลางจอ / dashboard ไม่มี banner -->
+        <legend class="icon-gallery" data-i18n>Pictures</legend>
+        <div class="form-group">
+          <div class="width50">
+            <label for="login_image" data-i18n>Login page picture</label>
+            <span class="form-control icon-image">
+              <input type="file" id="login_image" name="login_image" data-files="login_image" data-preview="true" data-allow-remove-existing="true"
+                     data-action-url="api/index/settings/remove-login-image" data-file-reference="url" accept="image/*">
+            </span>
+            <div class="comment" id="result_login_image"> {LNG_Browse image uploaded, type} jpg, jpeg, png, webp · {LNG_Landscape picture, at least 1600 pixels wide}</div>
+          </div>
+          <div class="width50">
+            <label for="dashboard_image" data-i18n>Dashboard picture</label>
+            <span class="form-control icon-image">
+              <input type="file" id="dashboard_image" name="dashboard_image" data-files="dashboard_image" data-preview="true" data-allow-remove-existing="true"
+                     data-action-url="api/index/settings/remove-dashboard-image" data-file-reference="url" accept="image/*">
+            </span>
+            <div class="comment" id="result_dashboard_image"> {LNG_Browse image uploaded, type} jpg, jpeg, png, webp · {LNG_Landscape picture, at least 1600 pixels wide}</div>
           </div>
         </div>
       </fieldset>
