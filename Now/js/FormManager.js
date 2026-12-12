@@ -3062,6 +3062,39 @@ const FormManager = {
   },
 
   /**
+   * Longest time (ms) submitAjax() keeps re-sending a request the server
+   * answered with 503 + data.busy before showing that answer as the error.
+   */
+  busyMaxWait: 600000,
+
+  /**
+   * Waits out a "busy" answer (503 + data.busy): shows the server's message with
+   * a countdown in the form's message area, then clears it.
+   *
+   * @param {Object} instance - Form instance
+   * @param {number} seconds - Time to wait
+   * @param {string} [message] - The server's message (translated here)
+   * @returns {Promise<void>}
+   */
+  async waitWhileBusy(instance, seconds, message) {
+    const element = instance.element;
+    const text = Now.translate(message || 'Many people are signing in. You will be signed in automatically in a moment');
+    const until = Date.now() + seconds * 1000;
+    const show = () => {
+      const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      if (window.FormError && left > 0) {
+        FormError.showGeneralError(`${text} (${left})`, element);
+      }
+    };
+    show();
+    while (Date.now() < until) {
+      await new Promise(resolve => setTimeout(resolve, Math.min(1000, Math.max(0, until - Date.now()))));
+      show();
+    }
+    window.FormError?.clearGeneralError?.(element);
+  },
+
+  /**
    * Submits a form over AJAX, switching to an XHR upload with progress when the
    * form carries files.
    *
@@ -3141,23 +3174,39 @@ const FormManager = {
           throwOnError: false
         };
 
-        const headers = buildHeaders();
-        if (headers) {
-          requestOptions.headers = headers;
-        }
+        const send = (attempt, ticket) => {
+          const headers = buildHeaders() || {};
+          if (attempt > 0) {
+            headers['X-Retry-Attempt'] = String(attempt);
+          }
+          if (ticket) {
+            headers['X-Retry-Ticket'] = String(ticket);
+          }
+          const options = Object.keys(headers).length ? {...requestOptions, headers} : requestOptions;
+          if (methodLower === 'get') {
+            return window.http.get(url, {...options, params: data.jsonData});
+          }
+          if (methodLower === 'delete') {
+            return window.http.delete(url, {...options, params: data.jsonData});
+          }
+          return window.http[methodLower](url, data.jsonData, options);
+        };
 
-        if (methodLower === 'get') {
-          response = await window.http.get(url, {
-            ...requestOptions,
-            params: data.jsonData
-          });
-        } else if (methodLower === 'delete') {
-          response = await window.http.delete(url, {
-            ...requestOptions,
-            params: data.jsonData
-          });
-        } else {
-          response = await window.http[methodLower](url, data.jsonData, requestOptions);
+        // 503 + data.busy = the server declined before doing anything (e.g. the
+        // sign-in waiting room, Gcms\LoginGate): wait the time it gives and send
+        // again with its queue ticket (X-Retry-Ticket), showing a countdown in the
+        // form's message area
+        const startedAt = Date.now();
+        let ticket = null;
+        for (let attempt = 0; ; attempt++) {
+          response = await send(attempt, ticket);
+          const busy = response && response.status === 503 && response.data?.data?.busy === true;
+          if (!busy || Date.now() - startedAt > this.busyMaxWait) {
+            break;
+          }
+          ticket = response.data.data.ticket || ticket;
+          const seconds = Math.max(0.3, Number(response.data.data.retry_after) || 2) + Math.random() * 0.3;
+          await this.waitWhileBusy(instance, seconds, response.data.message);
         }
       }
 
