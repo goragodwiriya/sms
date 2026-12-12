@@ -35,7 +35,7 @@ class Model extends \Kotchasan\Model
     {
         $languages = \Index\Languages\Model::getLanguageColumns();
         $query = static::createQuery()
-            ->select('category_id', 'topic', 'language')
+            ->select('category_id', 'topic', 'language', 'is_active')
             ->from('category')
             ->where(['type', $type]);
         $data = [];
@@ -44,6 +44,7 @@ class Model extends \Kotchasan\Model
                 // แถวแรกที่เจอเติมทุกภาษาไว้ก่อน หมวดหมู่ที่บันทึกแบบไม่ระบุภาษา
                 // (language = '') จึงยังแสดงครบทุกช่อง
                 $data[$item->category_id]['id'] = $item->category_id;
+                $data[$item->category_id]['is_active'] = (int) $item->is_active;
                 foreach ($languages as $lng) {
                     $data[$item->category_id][$lng] = $item->topic;
                 }
@@ -56,7 +57,7 @@ class Model extends \Kotchasan\Model
             }
         }
         if (empty($data)) {
-            $data[0] = ['id' => 1];
+            $data[0] = ['id' => 1, 'is_active' => 1];
             foreach ($languages as $lng) {
                 $data[0][$lng] = '';
             }
@@ -75,16 +76,28 @@ class Model extends \Kotchasan\Model
      */
     public static function save($type, $save, $multiLanguage)
     {
-        $db = Kotchasan\DB::create();
-
-        $db->delete('category', ['type', $type], 0);
-
-        foreach ($save as $item) {
-            if (!$multiLanguage) {
-                $item['language'] = '';
+        Kotchasan\Database::create()->transaction(function ($connection) use ($type, $save, $multiLanguage) {
+            $db = Kotchasan\DB::create($connection);
+            // บันทึกแบบลบทั้งชนิดแล้วใส่ใหม่ — ฟอร์มที่ไม่ได้ส่งสถานะหรือสีมา (ฟอร์มรุ่นก่อน
+            // หรือ controller ที่สืบทอดไป) ต้องได้ค่าเดิมของรายการนั้นกลับ ไม่ใช่ค่าเริ่มต้น
+            $old = [];
+            foreach ($db->select('category', ['type', $type], [], ['category_id', 'is_active', 'color']) as $row) {
+                $row = (array) $row;
+                $old[$row['category_id']] = $row;
             }
-            $db->insert('category', $item);
-        }
+            $db->delete('category', ['type', $type], 0);
+            foreach ($save as $item) {
+                $item['type'] = $type;
+                if (!$multiLanguage) {
+                    $item['language'] = '';
+                }
+                $item['is_active'] = (int) ($item['is_active'] ?? $old[$item['category_id']]['is_active'] ?? 1);
+                if (!array_key_exists('color', $item) && isset($old[$item['category_id']]['color'])) {
+                    $item['color'] = $old[$item['category_id']]['color'];
+                }
+                $db->insert('category', $item);
+            }
+        });
     }
 
     /**

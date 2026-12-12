@@ -60,6 +60,7 @@ class Category
     public function typies()
     {
         $categories = self::items();
+
         return empty($categories) ? [] : array_keys($categories);
     }
 
@@ -84,6 +85,7 @@ class Category
     public function name($type)
     {
         $categories = self::items();
+
         return isset($categories[$type]) ? $categories[$type] : '';
     }
 
@@ -157,6 +159,7 @@ class Category
                     $filteredData[] = ['value' => $key, 'text' => $value];
                 }
             }
+
             return $filteredData;
         }
 
@@ -213,9 +216,154 @@ class Category
     {
         if (isset($this->datas[$type])) {
             reset($this->datas[$type]);
+
             return key($this->datas[$type]);
         }
+
         return null;
+    }
+
+    /**
+     * ตัวเลือกของหมวดหมู่ที่ใช้งานอยู่ (is_active = 1) สำหรับเลือกให้สมาชิกหรือรายการ
+     * ค่าที่ถืออยู่แต่ถูกปิดใช้งานไปแล้ว ยังอยู่ในรายการต่อท้ายพร้อม "(ไม่ใช้งาน)"
+     * ไม่งั้นแค่เปิดฟอร์มแล้วกดบันทึก ค่าเดิมจะหายไปเงียบ ๆ
+     *
+     * @param string     $type
+     * @param string|int $current ค่าที่ถืออยู่ ('' = ไม่มี)
+     *
+     * @return array [['value' => category_id, 'text' => topic], ...] · [] = ยังไม่มีรายการที่ใช้งาน
+     */
+    public static function activeOptions($type, $current = '')
+    {
+        $active = static::init(true, false);
+        $options = $active->toOptions($type);
+        $current = (string) $current;
+        if ($current !== '' && !$active->exists($type, $current)) {
+            $options[] = [
+                'value' => $current,
+                'text' => static::init()->get($type, $current, $current).' ('.\Kotchasan\Language::get('Inactive').')'
+            ];
+        }
+
+        return $options;
+    }
+
+    /**
+     * มีรายการที่ใช้งานอยู่ของหมวดหมู่นี้หรือไม่
+     * ความสามารถที่ขึ้นกับหมวดหมู่ (เช่น ตำแหน่ง) ใช้ตัดสินว่าจะแสดงหรือไม่
+     *
+     * @param string $type
+     *
+     * @return bool
+     */
+    public static function hasActive($type)
+    {
+        return !static::init(true, false)->isEmpty($type);
+    }
+
+    /**
+     * ชื่อของหมวดหมู่ที่สมาชิกถืออยู่ จาก user_meta (ค่าแรก) เช่น metaText('position', $user->metas)
+     * รายการที่ถูกปิดใช้งานแล้วยังคืนชื่อเดิม (เอกสารเก่าพิมพ์ซ้ำได้เหมือนเดิม)
+     *
+     * @param string $type
+     * @param array  $metas ['position' => ['3'], 'department' => ['1'], ...]
+     * @param string $default
+     *
+     * @return string
+     */
+    public static function metaText($type, $metas, $default = '')
+    {
+        $id = static::heldValue($type, $metas);
+
+        return $id === '' ? $default : static::init()->get($type, $id, $default);
+    }
+
+    /**
+     * ค่าแรกของชนิดนี้ใน user_meta ของสมาชิก
+     *
+     * @param string $type
+     * @param array  $metas
+     *
+     * @return string '' = ไม่มี
+     */
+    protected static function heldValue($type, $metas)
+    {
+        $values = is_array($metas) && isset($metas[$type]) ? array_values((array) $metas[$type]) : [];
+
+        return isset($values[0]) ? (string) $values[0] : '';
+    }
+
+    /**
+     * ช่องหมวดหมู่ของสมาชิก — ทุกชนิดใน $categories ของ Gcms\Category (แผนก ตำแหน่ง และชนิดที่โปรเจ็คเพิ่ม)
+     * เก็บใน user_meta ชื่อเดียวกับชนิด คนละหนึ่งค่า ฟอร์มโปรไฟล์ ตารางสมาชิก และการบันทึกวนจากรายการนี้
+     * เพิ่มชนิดใน $categories แล้วได้ช่อง คอลัมน์ และตัวกรองเอง
+     * ชนิดที่ยังไม่มีรายการที่ใช้งาน (และสมาชิกไม่ได้ถือค่าไว้) ไม่อยู่ในรายการ
+     *
+     * @param array $metas  user_meta ของสมาชิก ['department' => ['1'], ...] ([] = สมาชิกใหม่)
+     * @param array $except ชนิดที่ฟอร์มวางเป็นช่องของตัวเอง เช่น ['department']
+     *
+     * @return array [['name' => ชนิด, 'label' => ชื่อที่แปลแล้ว, 'value' => ค่าที่ถือ, 'options' => activeOptions()], ...]
+     */
+    public static function memberFields($metas = [], array $except = [])
+    {
+        $fields = [];
+        foreach (static::items() as $type => $label) {
+            if (in_array($type, $except, true)) {
+                continue;
+            }
+            $value = static::heldValue($type, $metas);
+            $options = static::activeOptions($type, $value);
+            if (!empty($options)) {
+                $fields[] = [
+                    'name' => $type,
+                    'label' => \Kotchasan\Language::trans($label),
+                    'value' => $value,
+                    'options' => $options
+                ];
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * ตรวจค่าหมวดหมู่ของสมาชิกที่ส่งมาจากฟอร์ม (หนึ่งคนหนึ่งค่าต่อชนิด)
+     * ไม่ได้ส่งชนิดนั้นมา = คงเดิม · ค่าเดิม = คงเดิม (แม้ปิดใช้งานแล้ว) · '' = ล้าง
+     * ค่าใหม่ต้องเป็นรายการที่ใช้งานอยู่
+     *
+     * @param array $posted ['department' => '1', ...] เฉพาะชนิดที่ฟอร์มส่งมา
+     * @param array $metas  user_meta ปัจจุบันของสมาชิก
+     *
+     * @return array [metas ที่ต้องบันทึก ['position' => ['2'] หรือ []], errors ['position' => 'Invalid value']]
+     */
+    public static function memberValues(array $posted, $metas = [])
+    {
+        $save = [];
+        $errors = [];
+        $active = null;
+        foreach (array_keys(static::items()) as $type) {
+            if (!array_key_exists($type, $posted)) {
+                continue;
+            }
+            $value = trim((string) $posted[$type]);
+            $current = static::heldValue($type, $metas);
+            if ($value === $current) {
+                continue;
+            }
+            if ($value === '') {
+                $save[$type] = [];
+                continue;
+            }
+            // ตรวจกับฐานข้อมูลจริง ไม่ใช้ query cache — รายการที่เพิ่งปิดใช้งาน (รวมที่แก้นอกระบบ) ต้องไม่ถูกรับ
+            $active = $active ?? static::init(true, false, false);
+            if ($active->exists($type, $value)) {
+                $save[$type] = [$value];
+            } else {
+                $errors[$type] = 'Invalid value';
+            }
+        }
+
+        return [$save, $errors];
     }
 
     /**

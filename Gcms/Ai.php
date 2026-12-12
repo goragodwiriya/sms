@@ -65,9 +65,9 @@ class Ai extends \Kotchasan\KBase
         ],
         'claude' => [
             'text' => 'Anthropic Claude',
-            'default_model' => 'claude-haiku-3-5',
+            'default_model' => 'claude-opus-5-5',
             'default_api_url' => 'https://api.anthropic.com/v1/messages',
-            'models' => ['claude-haiku-3-5', 'claude-sonnet-4', 'claude-opus-4'],
+            'models' => ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'],
             'local' => false
         ],
         'groq' => [

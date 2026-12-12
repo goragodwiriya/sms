@@ -90,11 +90,13 @@ class Controller extends \Gcms\Controller
                     'url' => '/users',
                     'icon' => 'icon-users'
                 ];
-                $submenus[] = [
-                    'title' => 'Department',
-                    'url' => '/categories?type=department',
-                    'icon' => 'icon-tags'
-                ];
+                foreach (\Gcms\Category::items() as $type => $label) {
+                    $submenus[] = [
+                        'title' => $label,
+                        'url' => '/categories?type='.rawurlencode($type),
+                        'icon' => 'icon-tags'
+                    ];
+                }
                 $submenus[] = [
                     'title' => 'Member status',
                     'url' => '/user-status',

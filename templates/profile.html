@@ -1,6 +1,6 @@
 <!-- User Registration Form -->
-<form data-form="profile" data-validate="true" data-reset="true" action="api/index/profile/save" method="post" data-ajax-submit="true" data-load-query-params="true"
-      data-load-query-params="true" data-load-api="api/index/profile/get" autocomplete="off" data-on-load="initProfile">
+<form data-form="profile" data-validate="true" data-reset="true" action="api/index/profile/save" method="post" data-ajax-submit="true"
+      data-load-query-params="true" data-load-query-params="true" data-load-api="api/index/profile/get" autocomplete="off" data-on-load="initProfile">
   <div class="card-groups">
     <header>
       <div>
@@ -23,8 +23,7 @@
             <div class="width50">
               <label for="password" data-i18n>Password</label>
               <span class="form-control icon-password">
-                <input maxlength="20" type="password" id="password" name="password" data-password-criteria-list="false"
-                       data-password-strength="bar">
+                <input maxlength="20" type="password" id="password" name="password" data-password-criteria-list="false" data-password-strength="bar">
               </span>
             </div>
             <div class="width50">
@@ -34,15 +33,8 @@
               </span>
             </div>
           </div>
-          <div class="comment" id="result_password" data-i18n>Password must be at least 8 characters long and contain at least one uppercase letter and one lowercase letter.
-          </div>
-        </div>
-        <div data-if="requireCurrentPassword">
-          <label for="current_password" data-i18n>Current password</label>
-          <span class="form-control icon-password">
-            <input maxlength="50" type="password" id="current_password" name="current_password" autocomplete="current-password">
-          </span>
-          <div class="comment" id="result_current_password" data-i18n>Required only when changing your password</div>
+          <div class="comment" id="result_password" data-i18n>Password must be at least 8 characters long and contain at least one uppercase letter and one
+            lowercase letter.</div>
         </div>
       </fieldset>
       <!-- Personal Information -->
@@ -52,8 +44,8 @@
           <label for="avatar" data-i18n>Avatar</label>
           <span class="form-control icon-portfolio">
             <input type="file" id="avatar" name="avatar" data-files="avatar" data-preview="true" data-allow-remove-existing="true"
-                   data-action-url="api/index/profile/remove-avatar" data-file-reference="url" accept="image/*"
-                   data-crop="true" data-crop-aspect="1" data-crop-shape="circle" data-crop-width="400">
+                   data-action-url="api/index/profile/remove-avatar" data-file-reference="url" accept="image/*" data-crop="true" data-crop-aspect="1"
+                   data-crop-shape="circle" data-crop-width="400">
           </span>
           <div class="comment" id="result_avatar" data-i18n>{LNG_Browse image uploaded, type} jpg, jpeg, png, webp</div>
         </div>
@@ -67,18 +59,33 @@
           <div class="width50">
             <label for="department" data-i18n>Department</label>
             <span class="form-control icon-group">
-              <select id="department" name="department" data-attr="value:metas['department'][0],disabled:!isAdmin" data-options-key="department">
-                <option value="" data-i18n>Not specified</option>
-              </select>
+              <input type="text" id="department" name="department" data-attr="value:metas['department'][0],disabled:!isAdmin" data-options-key="department">
             </span>
           </div>
+        </div>
+        <!-- วนลูปเพิ่มตัวเลือกอื่นๆ ยกเว้น department เพราะจะมีเสมอ
+             (ตำแหน่ง และชนิดที่เพิ่มใน Gcms\Category · แถวละไม่เกิน 2 ช่อง · ไม่มีรายการ = ไม่มีช่อง) -->
+        <div data-for="row in categoryRows">
+          <template>
+            <div class="form-group" data-for="field in row">
+              <template>
+                <div class="width50">
+                  <label for="{{field.name}}" data-text="field.label"></label>
+                  <span class="form-control icon-tags">
+                    <input type="text" id="{{field.name}}" name="{{field.name}}" data-options-key="category_{{field.name}}"
+                           data-attr="value:field.value,disabled:!isAdmin">
+                  </span>
+                </div>
+              </template>
+            </div>
+          </template>
         </div>
         <div class="form-group">
           <div class="width50">
             <label for="sex" data-i18n>Gender</label>
             <span class="form-control icon-sex">
               <select id="sex" name="sex" data-options-key="sex" data-attr="value:sex">
-                <option value="">Not specified</option>
+                <option value>Not specified</option>
               </select>
             </span>
           </div>

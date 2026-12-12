@@ -90,9 +90,12 @@ class Model extends \Kotchasan\Model
     public static function createResetToken($userId)
     {
         $user = self::getResetUser($userId);
-        if ($user === null) {
-            return null;
-        }
+        return $user ? self::tokenForCredentials($user) : null;
+    }
+
+    /** Issue a single-use link bound to this account's password hash and salt. */
+    public static function tokenForCredentials($user)
+    {
         $expires = time() + self::TOKEN_EXPIRY;
         $signature = self::sign($user, $expires);
 
@@ -109,6 +112,11 @@ class Model extends \Kotchasan\Model
      */
     public static function verifyResetToken($token, $userId)
     {
+        return self::validForUser($token, self::getResetUser($userId));
+    }
+
+    private static function validForUser($token, $user)
+    {
         if (!preg_match('/^([0-9]{10,})\.([0-9a-f]{64})$/', (string) $token, $match)) {
             return false;
         }
@@ -116,7 +124,6 @@ class Model extends \Kotchasan\Model
         if ($expires < time() || $expires > time() + self::TOKEN_EXPIRY) {
             return false;
         }
-        $user = self::getResetUser($userId);
         if ($user === null) {
             return false;
         }
@@ -130,11 +137,20 @@ class Model extends \Kotchasan\Model
      *
      * @param int $userId
      * @param string $newPassword
+     * @param string|null $token Optional single-use reset token
      *
      * @return bool
      */
-    public static function resetPassword($userId, $newPassword)
+    public static function resetPassword($userId, $newPassword, $token = null)
     {
+        $where = [['id', (int) $userId]];
+        if ($token !== null) {
+            $snapshot = self::getResetUser($userId);
+            if (!self::validForUser($token, $snapshot)) {
+                return false;
+            }
+            $where[] = ['password', $snapshot->password];
+        }
         // Hash the new password (bcrypt via Index\Auth\Model — one algorithm for the whole system)
         $passwordData = \Index\Auth\Model::hashPassword($newPassword);
 
@@ -154,7 +170,9 @@ class Model extends \Kotchasan\Model
             // '' ไม่ใช่ NULL — ฐานที่ยังไม่ได้ปรับรุ่นกำหนดคอลัมน์นี้เป็น NOT NULL
             $save['activatecode'] = '';
         }
-        \Kotchasan\DB::create()->update('user', [['id', $userId]], $save);
+        if (\Kotchasan\DB::create()->update('user', $where, $save) !== 1) {
+            return false;
+        }
 
         // เหมือนเปลี่ยนรหัสผ่านที่หน้าโปรไฟล์ — ปิดทุกเซสชันที่เปิดค้างไว้ด้วยรหัสผ่านเดิม
         \Index\Auth\Model::logoutAllSessions($userId);

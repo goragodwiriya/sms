@@ -129,13 +129,22 @@ class Model extends \Kotchasan\Model
         if ($params['status'] !== '') {
             $where[] = ['U.status', (int) $params['status']];
         }
-        if ($params['department'] !== '') {
-            $where[] = ['M.value', $params['department']];
+        // หมวดหมู่ของสมาชิก (แผนก ตำแหน่ง ...) join user_meta ชนิดละครั้ง คอลัมน์ชื่อเดียวกับชนิด
+        $columns = [];
+        $joins = [];
+        foreach (array_values(array_keys(\Gcms\Category::items())) as $i => $type) {
+            $alias = 'C'.$i;
+            // DISTINCT: หลาย join ทำให้แถวคูณกัน ค่าของแต่ละชนิดต้องไม่ซ้ำ
+            $columns[] = Sql::GROUP_CONCAT([$alias.'.value'], $type, ',', true);
+            $joins[] = [$alias, $type];
+            if (($params[$type] ?? '') !== '') {
+                $where[] = [$alias.'.value', $params[$type]];
+            }
         }
 
         // Default query
         $query = static::createQuery()
-            ->select(
+            ->select(...array_merge([
                 'U.id',
                 'U.username',
                 'U.name',
@@ -143,12 +152,13 @@ class Model extends \Kotchasan\Model
                 'U.status',
                 'U.active',
                 'U.social',
-                'U.created_at',
-                Sql::GROUP_CONCAT(['M.value'], 'department')
-            )
-            ->from('user U')
-            ->join('user_meta M', [['M.member_id', 'U.id'], ['M.name', 'department']], 'LEFT')
-            ->where($where);
+                'U.created_at'
+            ], $columns))
+            ->from('user U');
+        foreach ($joins as list($alias, $type)) {
+            $query->join('user_meta '.$alias, [[$alias.'.member_id', 'U.id'], [$alias.'.name', $type]], 'LEFT');
+        }
+        $query->where($where);
 
         // Search (OR condition)
         if (!empty($params['search'])) {

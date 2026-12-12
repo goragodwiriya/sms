@@ -27,13 +27,11 @@ use Kotchasan\Text;
 class Controller extends ApiController
 {
     /**
-     * Supported category types and their labels.
+     * Optional category types for controllers that manage their own list.
      *
-     * @var array
+     * @var array|null
      */
-    protected $categories = [
-        'department' => '{LNG_Department}'
-    ];
+    protected $categories;
 
     /**
      * คืนค่าหมวดหมู่ทั้งหมด
@@ -42,7 +40,7 @@ class Controller extends ApiController
      */
     protected function categories()
     {
-        return $this->categories;
+        return $this->categories ?? \Gcms\Category::items();
     }
 
     /**

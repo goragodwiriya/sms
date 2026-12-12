@@ -313,7 +313,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           },
           '/403': {
             template: '403.html',
-            title: '{LNG_Access Denied}',
+            title: '{LNG_Access denied}',
             requireAuth: true
           },
           '/404': {
@@ -381,12 +381,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         // No cacheName: service-worker.js names its cache after the scope
         notifyOnUpdate: true,
         // Each under the URL the page asks for: what index.php loads carries
-        // ?v= (versionedUrl), what fonts.css imports does not. The feature
-        // bundles of Now.js are added by ServiceWorkerManager itself.
+        // ?v= (versionedUrl). The text fonts are inside now.core.min.css and
+        // their .woff2 files (Now/dist/fonts/) are cached on first use by the
+        // pattern below. The feature bundles of Now.js are added by
+        // ServiceWorkerManager itself.
         precache: [
           currentDir,
-          `${currentDir}Now/css/fonts/sarabun.css`,
-          `${currentDir}Now/css/fonts/kanit.css`,
           ...[
             `${currentDir}Now/dist/now.core.min.css`,
             `${currentDir}Now/dist/now.core.min.js`,

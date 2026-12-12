@@ -32,8 +32,9 @@
             <th data-field="name" data-sort="name"
                 data-template="<span class='userinfo'><span class='usericon' style='background-image:url(${avatar})'>${initial_name}</span><span><span class='icon-${social}'>${name}</span><a class='icon-email' href='mailto:${username}'>${username}</a></span>"
                 data-i18n>{LNG_Name}</th>
-            <th data-field="department" data-sort="department" data-filter="true" data-type="select" data-show-all="true" data-all-value="" data-format="lookup" data-i18n>
-              {LNG_Department}</th>
+            <!-- หมวดหมู่ของสมาชิก (แผนก ตำแหน่ง ...) คอลัมน์ละชนิดที่มีรายการ (columnGroups.categories จาก API) -->
+            <th data-column-group="categories" data-field="{field}" data-sort="{field}" data-filter="true" data-type="select" data-show-all="true" data-all-value=""
+                data-format="lookup" data-label="{label}">{label}</th>
             <th data-field="active" class="center" data-cell-class="center" data-sort="active"
                 data-template="<button class='btn-table-action' data-action='active' data-value='${active}'></button>" data-i18n>{LNG_Active}</th>
             <th data-field="phone" class="center" data-cell-class="center" data-template="<a href='tel:${phone}'>${phone}</a>" data-i18n>{LNG_Phone}</th>

@@ -27,13 +27,11 @@ use Kotchasan\Text;
 class Controller extends ApiController
 {
     /**
-     * Supported category types and their labels.
+     * Optional category types for controllers that manage their own list.
      *
-     * @var array
+     * @var array|null
      */
-    protected $categories = [
-        'department' => '{LNG_Department}'
-    ];
+    protected $categories;
 
     /**
      * Indicates if the category supports multiple languages
@@ -57,7 +55,7 @@ class Controller extends ApiController
      */
     protected function categories()
     {
-        return $this->categories;
+        return $this->categories ?? \Gcms\Category::items();
     }
 
     /**
@@ -158,33 +156,38 @@ class Controller extends ApiController
                 $langValues[$lng] = $request->post($lng, [])->topic();
             }
 
+            $active = $request->post('is_active', [])->filter('01');
             $error = [];
             $save = [];
             $check = [];
             foreach ($ids as $key => $id) {
                 $category_id = Text::topic($id);
-                if ($category_id === '') {
-                    $error[$table.'_id_'.$key] = 'Category ID is required';
-                } else {
-                    foreach ($languages as $lng) {
-                        if (isset($save[$category_id.$lng])) {
-                            $error[$table.'_id_'.$key] = 'Category ID '.$category_id.' already exists';
-                        } else {
-                            $topic = Text::topic($langValues[$lng][$key]);
-                            if ($topic !== '') {
+                foreach ($languages as $lng) {
+                    if (isset($save[$category_id.$lng])) {
+                        $error[$table.'_id_'.$key] = 'Category ID '.$category_id.' already exists';
+                    } else {
+                        $topic = Text::topic($langValues[$lng][$key] ?? '');
+                        if ($topic !== '') {
+                            if ($category_id === '') {
+                                $error[$table.'_id_'.$key] = 'Category ID is required';
+                            } else {
                                 $save[$category_id.$lng] = [
                                     'type' => $type,
                                     'category_id' => $category_id,
                                     'language' => $lng,
                                     'topic' => $topic
                                 ];
+                                // ไม่ใช้งาน = ซ่อนจากตัวเลือกใหม่ คนที่ถือค่านี้อยู่ยังเห็นชื่อเดิม (Category::activeOptions)
+                                if (isset($active[$key])) {
+                                    $save[$category_id.$lng]['is_active'] = $active[$key] === '0' ? 0 : 1;
+                                }
                                 $check[$category_id][$topic] = $lng;
                             }
                         }
                     }
-                    if (empty($check[$category_id])) {
-                        $error[$table.'_'.$languages[0].'_'.$key] = 'Please fill in';
-                    }
+                }
+                if ($category_id !== '' && empty($check[$category_id])) {
+                    $error[$table.'_'.$languages[0].'_'.$key] = 'Please fill in';
                 }
             }
 
@@ -212,6 +215,7 @@ class Controller extends ApiController
             \Index\Log\Model::add(0, 'index', 'Save', 'Categories saved '.ucfirst($type).' ('.count($save).' rows)', $login->id);
 
             // Reload the form: its table has no source of its own, the rows come from the form
+
             return $this->redirectResponse('reload', 'Saved successfully', 200, 0, 'form');
         } catch (\Throwable $e) {
             return $this->handleException($e);

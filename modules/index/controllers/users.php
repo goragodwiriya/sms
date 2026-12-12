@@ -51,7 +51,7 @@ class Controller extends \Gcms\Table
      *
      * @var array
      */
-    protected $allowedSortColumns = ['id', 'name', 'department', 'active', 'created_at', 'status'];
+    protected $allowedSortColumns = ['id', 'name', 'active', 'created_at', 'status'];
 
     /**
      * Check authorization for user management
@@ -82,10 +82,14 @@ class Controller extends \Gcms\Table
      */
     protected function getCustomParams(Request $request, $login): array
     {
-        return [
-            'status' => $request->get('status')->number(),
-            'department' => $request->get('department')->topic()
-        ];
+        $params = ['status' => $request->get('status')->number()];
+        // หมวดหมู่ของสมาชิก (แผนก ตำแหน่ง ...) กรองและเรียงได้ทุกชนิด
+        foreach (array_keys(\Gcms\Category::items()) as $type) {
+            $params[$type] = $request->get($type)->topic();
+            $this->allowedSortColumns[] = $type;
+        }
+
+        return $params;
     }
 
     /**
@@ -138,10 +142,36 @@ class Controller extends \Gcms\Table
      */
     protected function getFilters($params, $login = null)
     {
-        return [
-            'status' => \Gcms\Controller::getUserStatusOptions(),
-            'department' => \Gcms\Category::init()->toOptions('department')
-        ];
+        // ทุกรายการรวมที่ปิดใช้งานแล้ว — ตัวกรองและชื่อในตารางต้องครอบคลุมค่าที่สมาชิกถืออยู่
+        $categories = \Gcms\Category::init();
+        $filters = ['status' => \Gcms\Controller::getUserStatusOptions()];
+        foreach (array_keys(\Gcms\Category::items()) as $type) {
+            $filters[$type] = $categories->toOptions($type);
+        }
+
+        return $filters;
+    }
+
+    /**
+     * คอลัมน์หมวดหมู่ของสมาชิก (data-column-group="categories") คอลัมน์ละชนิด
+     * เฉพาะชนิดที่มีรายการ (รวมที่ปิดใช้งาน — สมาชิกยังถือค่านั้นได้)
+     *
+     * @param array $params
+     * @param object $login
+     *
+     * @return array
+     */
+    protected function getColumnGroups(array $params, $login)
+    {
+        $categories = \Gcms\Category::init();
+        $columns = [];
+        foreach (\Gcms\Category::items() as $type => $label) {
+            if (!$categories->isEmpty($type)) {
+                $columns[] = ['field' => $type, 'label' => \Kotchasan\Language::trans($label)];
+            }
+        }
+
+        return ['categories' => $columns];
     }
 
     /**

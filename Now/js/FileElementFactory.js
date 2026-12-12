@@ -93,6 +93,7 @@ class FileElementFactory extends ElementFactory {
       multiple: element.multiple === true || def.preview === true,
       preview: dataset.preview === 'true' || def.preview === true,
       previewContainer: dataset.previewContainer || def.previewContainer || this.config.previewContainer,
+      openExistingInline: dataset.openExistingInline === 'true',
       downloadEnabled: dataset.allowDownload === 'true' || def.downloadEnabled === true,
       fileReference: dataset.fileReference || def.fileReference || 'id',
       maxFileSize: parseInt(dataset.maxFileSize) || def.maxFileSize || this.config.maxFileSize,
@@ -660,7 +661,7 @@ class FileElementFactory extends ElementFactory {
       const icon = document.createElement('span');
       icon.className = 'image-preview';
 
-      if (file.type.startsWith('image/')) {
+      if (this.isImageFile(file)) {
         const reader = new FileReader();
         reader.onload = (e) => {
           icon.style.backgroundImage = SecurityManager.cssUrl(e.target.result);
@@ -724,11 +725,8 @@ class FileElementFactory extends ElementFactory {
 
     // Collect all image URLs for gallery view
     const imageUrls = files
-      .filter(f => {
-        const fileInfo = this.getUrlFileInfo(f.url);
-        return fileInfo && this.imageExtensions.includes(fileInfo.ext) &&
-          !!SecurityManager.sanitizeUrl(String(f.url), {image: true});
-      })
+      .filter(f => this.imageExtensions.includes(this.existingFileExt(f)) &&
+        !!SecurityManager.sanitizeUrl(String(f.url), {image: true}))
       .map(f => f.url);
 
     files.forEach((file, index) => {
@@ -754,8 +752,25 @@ class FileElementFactory extends ElementFactory {
       let imageContainer;
       const fileInfo = this.getUrlFileInfo(file.url);
       if (!fileInfo) return;
+      const ext = this.existingFileExt(file);
 
-      if (this.imageExtensions.includes(fileInfo.ext)) {
+      // openExistingInline: the whole item is a link that opens the file in a new tab
+      let previewContent = preview;
+      if (config.openExistingInline) {
+        const link = document.createElement('a');
+        link.href = file.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.className = 'fullwidth';
+        preview.appendChild(link);
+        previewContent = link;
+        imageContainer = document.createElement('div');
+        if (this.imageExtensions.includes(ext)) {
+          imageContainer.style.backgroundImage = SecurityManager.cssUrl(file.url);
+        } else {
+          imageContainer.className = this.getFileIcon(ext);
+        }
+      } else if (this.imageExtensions.includes(ext)) {
         // Find index of this image in the filtered imageUrls array
         const imageIndex = imageUrls.indexOf(file.url);
 
@@ -769,12 +784,12 @@ class FileElementFactory extends ElementFactory {
         };
       } else {
         imageContainer = document.createElement('a');
-        imageContainer.className = this.getFileIcon(fileInfo.ext);
+        imageContainer.className = this.getFileIcon(ext);
         imageContainer.href = file.url;
-        imageContainer.download = fileInfo.name;
+        imageContainer.download = file.name || fileInfo.name;
       }
       imageContainer.classList.add('image-preview');
-      preview.appendChild(imageContainer);
+      previewContent.appendChild(imageContainer);
 
       if (canRemoveExisting) {
         const remove = document.createElement('button');
@@ -797,7 +812,7 @@ class FileElementFactory extends ElementFactory {
       } else {
         info.textContent = displayName;
       }
-      preview.appendChild(info);
+      previewContent.appendChild(info);
       previewContainer.appendChild(preview);
     });
   }
@@ -1327,6 +1342,35 @@ class FileElementFactory extends ElementFactory {
    */
   static camelCase(str) {
     return str.replace(/-([a-z])/g, (g) => g[1].toUpperCase());
+  }
+
+  /**
+   * Extension of a stored file: from its URL, or from its `name` when the URL
+   * has none (files served through a script such as `api/file?id=1`).
+   *
+   * @param {Object} file - Existing file record with `url` and optional `name`.
+   * @returns {string} - Lowercase extension, or '' when unknown.
+   */
+  static existingFileExt(file) {
+    const fromUrl = this.getUrlFileInfo(file?.url)?.ext || '';
+    if (fromUrl) return fromUrl;
+    return this.getUrlFileInfo(typeof file?.name === 'string' ? file.name : '')?.ext || '';
+  }
+
+  /**
+   * Whether a picked file is an image that can be previewed.
+   *
+   * Uses the MIME type first, then the extension: some systems report an
+   * empty type for formats they do not know (often `.webp` or `.avif`).
+   *
+   * @param {File} file - Picked file.
+   * @returns {boolean} - True for images.
+   */
+  static isImageFile(file) {
+    if ((file?.type || '').startsWith('image/')) return true;
+    const name = String(file?.name || '');
+    const dot = name.lastIndexOf('.');
+    return dot > -1 && this.imageExtensions.includes(name.slice(dot + 1).toLowerCase());
   }
 
   /**

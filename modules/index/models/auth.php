@@ -239,56 +239,6 @@ class Model extends \Kotchasan\Model
     }
 
     /**
-     * Must $user type the current password to set a new one?
-     *
-     * Yes for an account with a password of its own (social 'user'). A session alone
-     * (a stolen cookie, a computer left signed in) must not be enough to take the
-     * account over by changing its password. An account created through Facebook,
-     * Google, LINE or Telegram has a random password nobody knows, so it is exempt.
-     *
-     * @param object $user Row of the account (with social)
-     *
-     * @return bool
-     */
-    public static function needsCurrentPassword($user)
-    {
-        $social = strtolower(trim((string) ($user->social ?? 'user')));
-
-        return $social === '' || $social === 'user';
-    }
-
-    /**
-     * Check the current password typed before a password change.
-     *
-     * Wrong answers count toward the same lockout as the login form, so a session
-     * cannot be used to guess the password either.
-     *
-     * @param object $user Row of the account (id, username, password, salt)
-     * @param string $password The current password typed
-     * @param string|null $clientIp
-     *
-     * @return string '' when correct, otherwise the error message
-     */
-    public static function checkCurrentPassword($user, $password, $clientIp = null)
-    {
-        $username = (string) ($user->username ?? '');
-        $limit = self::checkRateLimit($username, $clientIp);
-        if (!$limit['allowed']) {
-            return $limit['message'];
-        }
-        if ((string) $password === '') {
-            return 'Please enter your current password';
-        }
-        if (!self::verifyPassword($password, (string) ($user->password ?? ''), (string) ($user->salt ?? ''), $outdated)) {
-            self::recordLoginAttempt($username, $clientIp, false);
-
-            return $outdated ? self::passwordResetMessage() : 'The current password is incorrect';
-        }
-
-        return '';
-    }
-
-    /**
      * Whether the stored hash is bcrypt with an outdated cost and should be rewritten
      * with hashPassword() now that the plain password is known
      *

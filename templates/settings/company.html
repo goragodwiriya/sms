@@ -8,8 +8,8 @@
   <div class="content-body">
     <!-- ตั้งค่าหน่วยงาน (ค่าเก็บใน config company เหมือนเดิม)
          ช่องสำหรับเอกสารการเงินแสดงเมื่อ config company_documents ไม่ใช่ 0 -->
-    <form data-form="company" action="api/index/settings/save" method="POST" data-ajax-submit="true" data-load-api="api/index/settings/company" data-confirm="Confirm save"
-          enctype="multipart/form-data">
+    <form data-form="company" action="api/index/settings/save" method="POST" data-ajax-submit="true" data-load-api="api/index/settings/company"
+          data-confirm="Confirm save" enctype="multipart/form-data">
       <fieldset>
         <legend class="icon-info" data-i18n>Organization Information</legend>
         <div class="form-group">
@@ -78,24 +78,27 @@
       </fieldset>
       <fieldset data-if="company_documents">
         <!-- ข้อมูลชุดนี้ไปโผล่บนเอกสารที่พิมพ์ออก (ใบแจ้งหนี้/ใบเสร็จ/ซองจดหมาย) -->
-        <legend class="icon-print" data-i18n>{LNG_Pictures for a receipt}</legend>
-        <div class="form-group">
-          <div class="width50">
-            <!-- ผู้มีอำนาจลงนามเป็นสมาชิกในระบบ ชื่อและลายเซ็นบนเอกสารมาจากโปรไฟล์ของคนนั้น
+        <legend class="icon-print" data-i18n>Pictures for a receipt</legend>
+        <div>
+          <!-- ผู้มีอำนาจลงนามเป็นสมาชิกในระบบ ชื่อและลายเซ็นบนเอกสารมาจากโปรไฟล์ของคนนั้น
                ตัวเลือก "ไม่ได้ระบุ" มาจาก API (data-options-key ทิ้ง <option> ที่เขียนไว้ที่นี่) -->
-            <label for="company_authorized_id" data-i18n>{LNG_Authorized}</label>
-            <span class="form-control icon-customer">
-              <select id="company_authorized_id" name="company_authorized_id" data-options-key="company_authorized_id" data-attr="value:company_authorized_id"></select>
-            </span>
-            <div class="comment" id="result_company_authorized_id" data-i18n>{LNG_The name and signature on printed documents come from the profile of this member}</div>
+          <label for="company_authorized_id" data-i18n>Authorized</label>
+          <span class="form-control icon-customer">
+            <input type="text" id="company_authorized_id" name="company_authorized_id" data-options-key="company_authorized_id"
+                    data-attr="value:company_authorized_id">
+          </span>
+          <div class="comment" id="result_company_authorized_id" data-i18n>The name and signature on printed documents come from the profile of this member
           </div>
+        </div>
+        <div class="form-group">
           <div class="width50">
             <label for="company_promptpay_id">PromptPay ID</label>
             <span class="form-control icon-payment">
-              <input type="text" id="company_promptpay_id" name="company_promptpay_id" maxlength="30" data-attr="value:company_promptpay_id" placeholder="0812345678">
+              <input type="text" id="company_promptpay_id" name="company_promptpay_id" maxlength="30" data-attr="value:company_promptpay_id"
+                     placeholder="0812345678">
             </span>
-            <div class="comment" id="result_company_promptpay_id" data-i18n>Specify your phone number and ID card number. Taxpayer number or e-Wallet ID for receiving money via
-              PromptPay.</div>
+            <div class="comment" id="result_company_promptpay_id" data-i18n>Specify your phone number and ID card number. Taxpayer number or e-Wallet ID for
+              receiving money via PromptPay.</div>
           </div>
         </div>
         <div class="form-group">
@@ -128,7 +131,8 @@
               <input type="file" id="company_logo" name="company_logo" data-files="company_logo" data-preview="true" data-allow-remove-existing="true"
                      data-action-url="api/index/settings/remove-company-logo" data-file-reference="url" accept="image/*">
             </span>
-            <div class="comment" id="result_company_logo"> {LNG_Browse image uploaded, type} jpg, jpeg, png, webp · {LNG_Shown on the login page picture and on printed documents}</div>
+            <div class="comment" id="result_company_logo"> {LNG_Browse image uploaded, type} jpg, jpeg, png, webp · {LNG_Shown on the login page picture and on
+              printed documents}</div>
           </div>
           <div class="width50" data-if="company_documents">
             <label for="company_stamp" data-i18n>Company Stamp</label>
@@ -151,7 +155,8 @@
               <input type="file" id="login_image" name="login_image" data-files="login_image" data-preview="true" data-allow-remove-existing="true"
                      data-action-url="api/index/settings/remove-login-image" data-file-reference="url" accept="image/*">
             </span>
-            <div class="comment" id="result_login_image"> {LNG_Browse image uploaded, type} jpg, jpeg, png, webp · {LNG_Landscape picture, at least 1600 pixels wide}</div>
+            <div class="comment" id="result_login_image"> {LNG_Browse image uploaded, type} jpg, jpeg, png, webp · {LNG_Landscape picture, at least 1600 pixels
+              wide}</div>
           </div>
           <div class="width50">
             <label for="dashboard_image" data-i18n>Dashboard picture</label>
@@ -159,7 +164,8 @@
               <input type="file" id="dashboard_image" name="dashboard_image" data-files="dashboard_image" data-preview="true" data-allow-remove-existing="true"
                      data-action-url="api/index/settings/remove-dashboard-image" data-file-reference="url" accept="image/*">
             </span>
-            <div class="comment" id="result_dashboard_image"> {LNG_Browse image uploaded, type} jpg, jpeg, png, webp · {LNG_Landscape picture, at least 1600 pixels wide}</div>
+            <div class="comment" id="result_dashboard_image"> {LNG_Browse image uploaded, type} jpg, jpeg, png, webp · {LNG_Landscape picture, at least 1600
+              pixels wide}</div>
           </div>
         </div>
       </fieldset>

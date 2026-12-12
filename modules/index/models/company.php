@@ -103,19 +103,48 @@ class Model extends \Kotchasan\Model
     /**
      * ผู้มีอำนาจลงนามสำหรับพิมพ์ลงเอกสาร
      *
-     * @return array|null ['id' => int, 'name' => string, 'signature' => URL หรือ ''] · null = ไม่ได้ระบุ
+     * position = ชื่อตำแหน่งของสมาชิกคนนั้นจากหมวดหมู่ "ตำแหน่ง" ('' = ไม่ได้กำหนด หรือไซต์ไม่ใช้ตำแหน่ง)
+     * เอกสารพิมพ์ใต้ลายเซ็นได้เลย โมดูลที่มีค่าตำแหน่งของตัวเองใช้เป็นค่าสำรองเมื่อค่านี้ว่าง
+     *
+     * @return array|null ['id' => int, 'name' => string, 'position' => string, 'signature' => URL หรือ ''] · null = ไม่ได้ระบุ
      */
     public static function authorized()
     {
         $id = self::authorizedId();
         $user = $id > 0 ? self::user($id) : null;
         if ($user !== null) {
-            return ['id' => (int) $user['id'], 'name' => $user['name'], 'signature' => static::signatureUrl($user['id'])];
+            return [
+                'id' => (int) $user['id'],
+                'name' => $user['name'],
+                'position' => static::position($user['id']),
+                'signature' => static::signatureUrl($user['id'])
+            ];
         }
         // ยังไม่ได้เลือกสมาชิก และชื่อเดิมไม่ตรงกับใคร — พิมพ์ชื่อเดิมไปก่อน
         $name = self::legacyName();
 
-        return $name === '' ? null : ['id' => 0, 'name' => $name, 'signature' => static::signatureUrl(0)];
+        return $name === '' ? null : ['id' => 0, 'name' => $name, 'position' => '', 'signature' => static::signatureUrl(0)];
+    }
+
+    /**
+     * ชื่อตำแหน่งของสมาชิก (user_meta position → หมวดหมู่ "ตำแหน่ง")
+     * ตำแหน่งที่ปิดใช้งานแล้วยังคืนชื่อเดิม เอกสารที่ออกไปแล้วพิมพ์ซ้ำได้เหมือนเดิม
+     *
+     * @param int $userId
+     *
+     * @return string '' = ไม่ได้กำหนด
+     */
+    public static function position($userId)
+    {
+        $rows = static::createQuery()
+            ->select('value')
+            ->from('user_meta')
+            ->where([['member_id', (int) $userId], ['name', 'position']])
+            ->limit(1)
+            ->execute(null, 'array')
+            ->fetchAll();
+
+        return empty($rows) ? '' : \Gcms\Category::metaText('position', ['position' => [$rows[0]['value']]]);
     }
 
     /**
@@ -196,14 +225,23 @@ class Model extends \Kotchasan\Model
 
     /**
      * ที่เก็บลายเซ็นของสมาชิก (ชุดเดียวกับ member_images ของหน้าข้อมูลส่วนตัว)
+     * หาไฟล์ที่มีอยู่ทุกนามสกุลรูป (stored_img_type ก่อน) — ลายเซ็นที่อัปโหลดก่อนเปลี่ยน stored_img_type
+     * ยังเป็นนามสกุลเดิม หาด้วยนามสกุลปัจจุบันอย่างเดียวแล้วลายเซ็นหายจากเอกสาร
      *
      * @param int $userId
      *
-     * @return string path จาก ROOT_PATH
+     * @return string path จาก ROOT_PATH (ยังไม่มีไฟล์ = นามสกุลตาม stored_img_type สำหรับบันทึกใหม่)
      */
     public static function signaturePath($userId)
     {
-        return static::dataFolder().'signature/'.(int) $userId.self::$cfg->stored_img_type;
+        $base = static::dataFolder().'signature/'.(int) $userId;
+        foreach (\Gcms\Api::storedImageTypes() as $extension) {
+            if (is_file(ROOT_PATH.$base.$extension)) {
+                return $base.$extension;
+            }
+        }
+
+        return $base.self::$cfg->stored_img_type;
     }
 
     /**

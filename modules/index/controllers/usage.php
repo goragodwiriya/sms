@@ -30,7 +30,7 @@ class Controller extends \Gcms\Table
      *
      * @var array
      */
-    protected $allowedSortColumns = ['id', 'created_at', 'topic', 'name'];
+    protected $allowedSortColumns = ['id', 'created_at', 'topic', 'name', 'log_action'];
 
     /**
      * Get custom parameters for data table
@@ -46,14 +46,21 @@ class Controller extends \Gcms\Table
         // แอดมินมาตั้งแต่สมัคร การถอด can_view_usage_history ออกจาก permission
         // ตอนสร้างบัญชีจึงไม่มีผล ต้องกัน isNotDemoMode() ซ้ำอีกชั้น
         // ไม่งั้นบัญชีตัวอย่างจะเห็นประวัติการใช้งานของสมาชิกทุกคน
-        $viewAll = ApiController::hasPermission($login, ['can_view_usage_history'])
-            && ApiController::isNotDemoMode($login);
+        $src = $request->get('src')->filter('a-z0-9_');
+        $viewAll = ApiController::hasPermission($login, 'can_view_usage_history');
+        if (!$viewAll && $src !== '') {
+            // โมดูลให้สิทธิ์ดูประวัติของทุกคนเฉพาะเมื่อเลือกโมดูลนั้น (hook initUsageHistoryModules ใน init.php
+            // คืนรายชื่อโมดูลที่ผู้ใช้นี้ดูได้ เช่น ผู้ดูแลการลงทะเบียนดู src=registration ของทุกคน)
+            $modules = \Gcms\Controller::initModule([], 'initUsageHistoryModules', $login);
+            $viewAll = in_array($src, $modules, true);
+        }
 
         return [
-            'src' => $request->get('src')->filter('a-z'),
+            'src' => $src,
+            'log_action' => $request->get('log_action')->topic(20),
             'from' => $request->get('from')->date(),
             'to' => $request->get('to')->date(),
-            'member_id' => $viewAll ? 0 : $login->id
+            'member_id' => $viewAll && ApiController::isNotDemoMode($login) ? 0 : $login->id
         ];
     }
 
@@ -81,7 +88,8 @@ class Controller extends \Gcms\Table
     protected function getFilters($params, $login)
     {
         return [
-            'src' => Model::getModuleOptions()
+            'src' => Model::getModuleOptions(),
+            'log_action' => Model::getActionOptions($params)
         ];
     }
 

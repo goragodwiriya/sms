@@ -1009,7 +1009,7 @@ class SelectElementFactory extends ElementFactory {
       if (def.placeholder) {
         const placeholderOpt = document.createElement('option');
         placeholderOpt.value = '';
-        placeholderOpt.textContent = def.placeholder;
+        placeholderOpt.textContent = Now.translate(def.placeholder);
         placeholderOpt.disabled = true;
         placeholderOpt.selected = true;
         placeholderOpt.dataset.placeholder = 'true';  // Mark as placeholder
@@ -1022,19 +1022,12 @@ class SelectElementFactory extends ElementFactory {
         return instance;
       }
 
+      // The same option as the other paths of this factory: text translated and
+      // marked data-i18n (the select of an editable table cell is built here,
+      // its data-options showed the untranslated keys)
       def.options.forEach(opt => {
-        const option = document.createElement('option');
-        if (typeof opt === 'object') {
-          const optionLabel = opt.text ?? opt.label ?? opt.name ?? opt.value ?? '';
-          option.value = opt.value !== undefined ? opt.value : opt.id;
-          option.textContent = typeof optionLabel === 'string' ? optionLabel : String(optionLabel);
-          if (opt.selected) option.selected = true;
-          if (opt.disabled) option.disabled = true;
-        } else {
-          option.value = opt;
-          option.textContent = opt;
-        }
-        element.appendChild(option);
+        const record = opt && typeof opt === 'object' && opt.value === undefined ? {...opt, value: opt.id} : opt;
+        this.createOption(element, record);
       });
     }
 

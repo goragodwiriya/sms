@@ -989,31 +989,31 @@ class Controller extends ApiController
             $config->company = [];
         }
 
-        // Text fields
-        $config->company['name'] = Text::topic($body['company_name'] ?? '');
-        $config->company['name_en'] = Text::topic($body['company_name_en'] ?? '');
-        $config->company['address'] = Text::textarea($body['company_address'] ?? '');
-        $config->company['phone'] = Text::topic($body['company_phone'] ?? '');
-        $config->company['fax'] = Text::topic($body['company_fax'] ?? '');
-        $config->company['email'] = Text::username($body['company_email'] ?? '');
-        $config->company['tax_id'] = Text::number($body['company_tax_id'] ?? '');
-        $config->company['promptpay_id'] = Text::number($body['company_promptpay_id'] ?? '');
-        // ข้อมูลที่ใช้บนเอกสารที่พิมพ์ออก
-        $config->company['branch'] = Text::topic($body['company_branch'] ?? '');
-        $config->company['zipcode'] = Text::number($body['company_zipcode'] ?? '');
-        // ผู้มีอำนาจลงนาม = สมาชิกในระบบ ชื่อที่พิมพ์เองแบบเดิมเลิกใช้แล้ว
-        $authorizedId = (int) ($body['company_authorized_id'] ?? 0);
-        if ($authorizedId > 0 && !\Kotchasan\DB::create()->first('user', [['id', $authorizedId]])) {
-            $authorizedId = 0;
+        // Text fields — ช่องที่ฟอร์มไม่ได้ส่งมาคงค่าเดิม: company_documents = 0 ซ่อนช่องเอกสารการเงิน
+        // (data-if เอาช่องออกจากฟอร์ม) ถ้าตั้งเป็นค่าว่าง บันทึกหน้านี้ครั้งเดียวข้อมูลที่กรอกไว้ก่อนหายหมด
+        $fields = [
+            'name' => 'topic', 'name_en' => 'topic', 'address' => 'textarea', 'phone' => 'topic', 'fax' => 'topic',
+            'email' => 'username', 'tax_id' => 'number', 'promptpay_id' => 'number',
+            // ข้อมูลที่ใช้บนเอกสารที่พิมพ์ออก
+            'branch' => 'topic', 'zipcode' => 'number', 'bank' => 'topic', 'bank_name' => 'topic', 'bank_no' => 'topic'
+        ];
+        foreach ($fields as $key => $filter) {
+            if (array_key_exists('company_'.$key, $body)) {
+                $config->company[$key] = Text::$filter($body['company_'.$key] ?? '');
+            }
         }
-        $config->company['authorized_id'] = $authorizedId;
+        // ผู้มีอำนาจลงนาม = สมาชิกในระบบ ชื่อที่พิมพ์เองแบบเดิมเลิกใช้แล้ว
+        if (array_key_exists('company_authorized_id', $body)) {
+            $authorizedId = (int) $body['company_authorized_id'];
+            if ($authorizedId > 0 && !\Kotchasan\DB::create()->first('user', [['id', $authorizedId]])) {
+                $authorizedId = 0;
+            }
+            $config->company['authorized_id'] = $authorizedId;
+            \Index\Company\Model::adoptLegacySignature($authorizedId);
+        }
         unset($config->company['authorized']);
         // allowno: a setting of an earlier release that nothing reads any more
         unset($config->company['allowno']);
-        \Index\Company\Model::adoptLegacySignature($authorizedId);
-        $config->company['bank'] = Text::topic($body['company_bank'] ?? '');
-        $config->company['bank_name'] = Text::topic($body['company_bank_name'] ?? '');
-        $config->company['bank_no'] = Text::topic($body['company_bank_no'] ?? '');
 
         // Keep existing logo/stamp paths if they exist
         $logoPath = self::storedImage('company/logo');

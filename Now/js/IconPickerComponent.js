@@ -132,8 +132,14 @@ function _loadFromSelectionJson() {
         const prefix = (json.preferences && json.preferences.fontPref && json.preferences.fontPref.prefix) || 'icon-';
         const list = [];
         json.icons.forEach(ic => {
-            const name = ic && ic.properties && ic.properties.name;
-            if (name) list.push({value: prefix + name, label: name});
+            const raw = ic && ic.properties && ic.properties.name;
+            if (!raw) return;
+            // IcoMoon stores aliases as a comma-separated name ("email, contact");
+            // each alias is its own CSS class, so emit one entry per valid alias.
+            String(raw).split(',').forEach(n => {
+                n = n.trim();
+                if (/^[a-z0-9_-]+$/i.test(n)) list.push({value: prefix + n, label: n});
+            });
         });
         return list.length ? list : null;
     }).catch(() => null);
@@ -145,7 +151,7 @@ function _loadFromSelectionJson() {
  */
 function _parseFontsCss(content) {
     if (!content) return null;
-    const re = /\\.icon-([a-z0-9_\\-]+):before/gi;
+    const re = /\.icon-([a-z0-9_-]+):before/gi;
     const names = new Set();
     let m;
     while ((m = re.exec(content)) !== null) {

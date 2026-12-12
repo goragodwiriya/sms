@@ -2,7 +2,7 @@
    การจัดวาง, selector อื่นที่ใช้รูปในฟอนต์ และไอคอนตัวอักษร ให้เขียนในไฟล์อื่น */
 @font-face {
   font-family: 'icomoon';
-  src: url('fonts/icomoon.woff2?bc704b3e') format('woff2');
+  src: url('fonts/icomoon.woff2?3d70d2db') format('woff2');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
@@ -914,4 +914,10 @@
 }
 .icon-border_vertical:before {
   content: "\e961";
+}
+.icon-kotchasan:before {
+  content: "\f246";
+}
+.icon-ppt:before {
+  content: "\f247";
 }

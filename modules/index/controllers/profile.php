@@ -11,6 +11,7 @@
 namespace Index\Profile;
 
 use Gcms\Api as ApiController;
+use Gcms\Category;
 use Index\UserRepository\Model as UserRepository;
 use Kotchasan\File;
 use Kotchasan\Http\Request;
@@ -29,29 +30,6 @@ use Kotchasan\Validator;
  */
 class Controller extends ApiController
 {
-    /**
-     * ผู้ที่ส่งคำขอ save() — validateFields() ใช้ตัดสินว่าต้องถามรหัสผ่านปัจจุบันหรือไม่
-     * (คงลายเซ็นของ validateFields() ไว้ให้โปรเจ็คที่สืบทอดไป)
-     *
-     * @var object|null
-     */
-    private static $currentLogin;
-
-    /**
-     * ต้องกรอกรหัสผ่านปัจจุบันเมื่อ $login เปลี่ยนรหัสผ่านของ $user หรือไม่
-     * เฉพาะบัญชีของตัวเองที่มีรหัสผ่านของตัวเอง — แอดมินตั้งรหัสผ่านให้คนอื่นไม่ต้อง
-     *
-     * @param object|null $login
-     * @param object $user
-     *
-     * @return bool
-     */
-    private static function asksCurrentPassword($login, $user)
-    {
-        return $login && (int) $user->id > 0 && (int) $user->id === (int) $login->id
-            && \Index\Auth\Model::needsCurrentPassword($user);
-    }
-
     /**
      * GET /api/index/profile/get
      * Get user details by ID
@@ -112,20 +90,32 @@ class Controller extends ApiController
             $user->isAdmin = $isAdmin;
             // สถานะของตัวเองและของ id=1 เปลี่ยนไม่ได้ ต้องให้แอดมินคนอื่นเปลี่ยนให้
             $user->canChangeStatus = \Index\Users\Model::canChangeStatus($login, $user->id);
-            // เปลี่ยนรหัสผ่านของตัวเองต้องกรอกรหัสผ่านปัจจุบัน (ช่อง current_password ในเทมเพลต)
-            $user->requireCurrentPassword = self::asksCurrentPassword($login, $user);
+
+            // หมวดหมู่ของสมาชิก — แผนกเป็นช่องประจำของฟอร์ม (มีเสมอ คู่กับชื่อ)
+            // ชนิดอื่น (ตำแหน่ง และชนิดที่โปรเจ็คเพิ่มใน Gcms\Category) วนสร้างช่อง แถวละไม่เกิน 2 ช่อง (categoryRows)
+            // ชนิดที่ยังไม่มีรายการที่ใช้งานไม่มีช่อง · ตัวเลือกอยู่ใน options.category_<ชนิด>
+            // ⚠️ ตัวเลือกว่างต้องมาจากที่นี่ — data-options-key ทิ้ง <option> ในเทมเพลต
+            $notSpecified = [['value' => '', 'text' => '{LNG_Not specified}']];
+            $options = [
+                'sex' => \Gcms\Controller::getGenderOptions(),
+                'province' => \Gcms\Controller::getProvinceOptions(),
+                'status' => \Gcms\Controller::getUserStatusOptions(),
+                'active' => \Gcms\Controller::getUserActiveOptions(),
+                'permission' => \Gcms\Controller::getPermissionOptions(),
+                'department' => array_merge($notSpecified, Category::activeOptions('department', $user->metas['department'][0] ?? ''))
+            ];
+            $fields = [];
+            foreach (Category::memberFields($user->metas ?? [], ['department']) as $field) {
+                $options['category_'.$field['name']] = array_merge($notSpecified, $field['options']);
+                unset($field['options']);
+                $fields[] = $field;
+            }
+            $user->categoryRows = array_chunk($fields, 2);
 
             // Return user details with options
             return $this->successResponse([
                 'data' => self::sanitizeUserData($user),
-                'options' => [
-                    'sex' => \Gcms\Controller::getGenderOptions(),
-                    'province' => \Gcms\Controller::getProvinceOptions(),
-                    'status' => \Gcms\Controller::getUserStatusOptions(),
-                    'active' => \Gcms\Controller::getUserActiveOptions(),
-                    'permission' => \Gcms\Controller::getPermissionOptions(),
-                    'department' => \Gcms\Category::init()->toOptions('department')
-                ]
+                'options' => $options
             ], 'User details retrieved');
         } catch (\Throwable $e) {
             return $this->handleException($e);
@@ -185,7 +175,7 @@ class Controller extends ApiController
                 $save['permission'] = $user->permission;
                 $save['status'] = $user->status;
                 $save['active'] = $user->active;
-                $save['metas'] = $user->metas;
+                unset($save['metas']);
             }
 
             if (!\Index\Users\Model::canChangeStatus($login, $user->id)) {
@@ -197,8 +187,23 @@ class Controller extends ApiController
             $db = \Kotchasan\DB::create();
 
             // Validate
-            self::$currentLogin = $login;
             $errors = $this->validateFields($request, $save, $user, $db);
+
+            // หมวดหมู่ของสมาชิก (แผนก ตำแหน่ง ...) แอดมินเป็นผู้กำหนด คนละหนึ่งค่าต่อชนิด
+            // ไม่ส่งมา = คงเดิม (ฟอร์มไม่มีช่องของชนิดที่ยังไม่มีรายการ) · เปลี่ยนเป็นได้เฉพาะรายการที่ใช้งานอยู่
+            if ($isAdmin) {
+                $posted = [];
+                foreach (array_keys(Category::items()) as $type) {
+                    if ($request->post($type)->exists()) {
+                        $posted[$type] = $request->post($type)->topic();
+                    }
+                }
+                list($metas, $metaErrors) = Category::memberValues($posted, $user->metas ?? []);
+                if (!empty($metas)) {
+                    $save['metas'] = $metas;
+                }
+                $errors = array_merge($errors, $metaErrors);
+            }
 
             if ($user->id == 0 && empty($save['password'])) {
                 //Register must have a password.
@@ -434,8 +439,6 @@ class Controller extends ApiController
      */
     protected function parseInput(Request $request): array
     {
-        $department = $request->post('department')->topic();
-
         $save = [
             'username' => $request->post('username')->username(),
             'status' => $request->post('status')->toInt(),
@@ -452,10 +455,8 @@ class Controller extends ApiController
             'address' => $request->post('address')->textarea(),
             'address2' => $request->post('address2')->textarea(),
             'provinceID' => $request->post('provinceID')->toInt(),
-            'zipcode' => $request->post('zipcode')->number(),
-            'metas' => [
-                'department' => $department === '' ? [] : [$department]
-            ]
+            'zipcode' => $request->post('zipcode')->number()
+            // metas (แผนก ตำแหน่ง ...) ตรวจใน save() ด้วย Category::memberValues()
         ];
 
         // Optional fields
@@ -520,11 +521,6 @@ class Controller extends ApiController
                     $errors['password'] = 'Password must be at least 8 characters';
                 } elseif ($password !== $repassword) {
                     $errors['repassword'] = 'Password does not match';
-                } elseif (self::asksCurrentPassword(self::$currentLogin, $user)
-                    && ($error = \Index\Auth\Model::checkCurrentPassword($user, $request->post('current_password')->password(), $request->getClientIp())) !== '') {
-                    // รหัสผ่านของตัวเอง: session อย่างเดียว (cookie ที่ถูกขโมย เครื่องที่ลืมออกจากระบบ)
-                    // ต้องไม่พอให้เปลี่ยนรหัสผ่านแล้วยึดบัญชีไป
-                    $errors['current_password'] = $error;
                 } else {
                     // Hash password before saving (same method as auth.php)
                     $passwordData = \Index\Auth\Model::hashPassword($password);

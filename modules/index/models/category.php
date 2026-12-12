@@ -10,8 +10,6 @@
 
 namespace Index\Category;
 
-use Kotchasan;
-
 /**
  * API Category Model
  *
@@ -62,17 +60,6 @@ class Model extends \Kotchasan\Model
      */
     public static function save($type, $save)
     {
-        $db = Kotchasan\DB::create();
-
-        $db->delete('category', ['type', $type], 0);
-
-        foreach ($save as $item) {
-            $db->insert('category', [
-                'type' => $type,
-                'category_id' => $item['category_id'],
-                'topic' => $item['topic'],
-                'language' => ''
-            ]);
-        }
+        \Index\Categories\Model::save($type, $save, false);
     }
 }

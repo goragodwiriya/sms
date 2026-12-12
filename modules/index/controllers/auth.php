@@ -19,6 +19,7 @@
 namespace Index\Auth;
 
 use Gcms\Api as ApiController;
+use Gcms\LoginGate;
 use Index\AuthValidation\Model as AuthValidation;
 use Kotchasan\Http\Request;
 use Kotchasan\Http\Response;
@@ -123,8 +124,18 @@ class Controller extends ApiController
                 return $this->validationErrorResponse($validation['errors']);
             }
 
-            // Authenticate user
-            $result = Model::authenticate($username, $password, $clientIp, $this->buildDeviceContext($request, $clientIp));
+            // ห้องรอของการเข้าระบบ: ตรวจรหัสผ่าน (bcrypt) พร้อมกันไม่เกินจำนวนช่อง
+            // ไม่ได้ช่อง = ตอบทันทีพร้อมเวลานัด ฟอร์มรอแล้วส่งซ้ำเอง (Gcms\LoginGate)
+            $gate = LoginGate::acquire((int) $request->getHeaderLine('X-Retry-Ticket'), (int) $request->getHeaderLine('X-Retry-Attempt'));
+            if (!$gate['ok']) {
+                return $this->busyResponse($gate['retry_after'], $gate['ticket']);
+            }
+            try {
+                // Authenticate user
+                $result = Model::authenticate($username, $password, $clientIp, $this->buildDeviceContext($request, $clientIp));
+            } finally {
+                LoginGate::release($gate);
+            }
 
             if (!$result['success']) {
                 // Return appropriate error
@@ -152,6 +163,33 @@ class Controller extends ApiController
         } catch (\Throwable $e) {
             return $this->handleException($e);
         }
+    }
+
+    /**
+     * 503 ของห้องรอ: ยังไม่ได้ทำอะไรกับคำขอนี้ ส่งซ้ำได้ปลอดภัย
+     * data.busy = true บอก FormManager ให้รอ retry_after วินาทีแล้วส่งซ้ำเอง พร้อม data.ticket
+     * ใน header X-Retry-Ticket (ลำดับในคิว)
+     * ไม่ผ่าน errorResponse() — ช่วงคนแน่นจะมีหลายพันครั้ง ไม่ใช่ข้อผิดพลาดที่ต้องลงบันทึก
+     *
+     * @param float $retryAfter วินาที
+     * @param int   $ticket เลขบัตรคิว
+     *
+     * @return Response
+     */
+    protected function busyResponse($retryAfter, $ticket = 0)
+    {
+        $headers = $this->getResponseHeaders();
+        $headers['Retry-After'] = (string) max(1, (int) ceil($retryAfter));
+        $headers['Cache-Control'] = 'no-store';
+
+        return Response::create(json_encode([
+            'success' => false,
+            'message' => 'Many people are signing in. You will be signed in automatically in a moment',
+            'code' => 503,
+            'data' => ['busy' => true, 'retry_after' => (float) $retryAfter, 'ticket' => (int) $ticket],
+            'errors' => null,
+            'request_id' => $this->getRequestId()
+        ]), 503, $headers);
     }
 
     /**
@@ -441,14 +479,6 @@ class Controller extends ApiController
                 return $this->validationErrorResponse($validation['errors']);
             }
 
-            // A new password needs the current one (an account with a password of its own)
-            if (!empty($password) && Model::needsCurrentPassword($login)) {
-                $error = Model::checkCurrentPassword($login, $request->post('current_password')->password(), $request->getClientIp());
-                if ($error !== '') {
-                    return $this->validationErrorResponse(['current_password' => $error]);
-                }
-            }
-
             // Prepare update data
             $updateData = [
                 'name' => $name,
@@ -581,12 +611,9 @@ class Controller extends ApiController
                 return $this->validationErrorResponse($validation['errors']);
             }
 
-            if (!\Index\Forgot\Model::verifyResetToken($token, $userId)) {
+            if (!\Index\Forgot\Model::resetPassword($userId, $password, $token)) {
                 return $this->errorResponse('Invalid or expired reset link. Please request a new password reset.', 400);
             }
-
-            // Reset password
-            \Index\Forgot\Model::resetPassword($userId, $password);
 
             // Prepare response with redirect action
             $response = [

@@ -5894,6 +5894,8 @@ const TableManager = {
    * `{key}` in the attributes and text of a prototype is the value of that key
    * in the item (escaped in text). The markup stays in the template; the API
    * sends data only.
+   * A prototype with data-filter adds its filter to the filter bar for each
+   * item, like any other column (options from the response's filters).
    *
    * @param {Object} table - Table instance
    * @returns {void}
@@ -6002,8 +6004,19 @@ const TableManager = {
     });
     if (!changed) return false;
 
+    const filterFields = columns => Array.from(columns?.entries?.() || [])
+      .filter(([, attributes]) => attributes.filter)
+      .map(([field]) => field)
+      .join('|');
+    const filtersBefore = filterFields(table.columns);
     table.columns = this.getColumnDefinitions(table);
     table.element.querySelectorAll('thead th[data-sort]').forEach(th => this.bindHeaderSort(table, tableId, th));
+    // A generated column with data-filter gets its control in the filter bar
+    // (the bar is built at init, before the lists arrive). Rebuilt only when the
+    // filtered columns change, so a search being typed is not replaced.
+    if (filterFields(table.columns) !== filtersBefore) {
+      this.setupFilter(table, tableId);
+    }
     return true;
   },
 

@@ -14,10 +14,13 @@
  *       ไม่หายเมื่อเขียนพร้อมกันหรือล้างแคช · หน้าตั้งค่าของผู้ดูแลสูงสุด (API SMS LINE Telegram AI) บันทึกและทดสอบได้เฉพาะ
  *       ผู้ดูแลสูงสุด · auth/update รับเฉพาะ access token ของ session ที่เปิดอยู่ · controller ไม่ส่งข้อความ exception ออกไป
  *       · ApiController::validateToken/validateTokenBearer/validateSign ไม่รับค่าว่าง (token ว่าง · api_secret ว่าง)
- *       · เปลี่ยนรหัสผ่านของตัวเอง (auth/update · profile/save) ต้องกรอกรหัสผ่านปัจจุบัน (ยกเว้นบัญชีโซเชียล)
+ *       · เปลี่ยนรหัสผ่านจากโปรไฟล์ด้วยรหัสผ่านใหม่และคำยืนยัน (auth/update · profile/save)
  *       · รหัสยืนยันอีเมลสุ่มจริง · ตัวจำกัดอัตราเปิด session ด้วย Request::startSecureSession()
  *       · handleException(): ปิด debug ซ่อนข้อผิดพลาดของระบบ (PDO · ฐานข้อมูล · \Error) เปิด debug คืน error จริง
  *   U13 LINE login: line/callback.php แลก code เฉพาะเมื่อ nonce ใน state ตรงกับ cookie line_login_state (กัน login CSRF)
+ *   U14 ตำแหน่ง (หมวดหมู่ position): ไม่มีรายการ = ไม่มีช่องและคอลัมน์ · หนึ่งคนหนึ่งตำแหน่ง แอดมินเท่านั้นที่กำหนด
+ *   U15 ประวัติการใช้งาน: สมาชิกเห็นของตัวเอง · can_view_usage_history เห็นทุกคน (บัญชี demo ไม่) · ตั้งค่าหน่วยงานไม่ลบค่าที่ฟอร์มไม่ได้ส่ง
+ *       เลือกได้เฉพาะที่ใช้งานอยู่ · ปิดใช้งานแล้วคนที่ถืออยู่ยังเห็นชื่อ · บันทึกหมวดหมู่ไม่ทำสถานะ/สีหาย
  *   (U2/U3 อยู่ฝั่ง Now.js — nowjs/tests/table-cell-data-safety.mjs)
  *
  * ใช้:  php install/cli-testsecurity.php [--url=http://host/path]
@@ -367,8 +370,6 @@ $login = \Index\Auth\Model::authenticate('short@test.local', 'Short Pass 1', '12
 check('hash ของรหัสที่ Text::password() รุ่นก่อนตัด → รหัสเต็มเข้าไม่ได้ (PASSWORD_RESET_REQUIRED)', empty($login['success']) && ($login['code'] ?? '') === 'PASSWORD_RESET_REQUIRED', $login);
 // id 5 ใช้อีกครั้งด้านล่าง (manager)
 $pdo->exec("DELETE FROM `{$prefix}_user` WHERE `id` = 5");
-check('checkCurrentPassword(): รหัสเก็บแบบรุ่นก่อน → ข้อความให้ขอรหัสผ่านใหม่',
-    \Index\Auth\Model::checkCurrentPassword((object) ['username' => 'plain@test.local', 'password' => password_hash('Plain-Pass-1', PASSWORD_BCRYPT), 'salt' => 'x'], 'Plain-Pass-1', '127.0.0.5') === \Index\Auth\Model::passwordResetMessage());
 $login3 = \Index\Auth\Model::authenticate('modern@test.local', 'Modern-Pass-1', '127.0.0.1', ['user_agent' => 'cli-testsecurity']);
 check('ล็อกอินบัญชี bcrypt → สำเร็จ และ hash ไม่ถูกเขียนซ้ำ', !empty($login3['success']) && $pdo->query("SELECT `password` FROM `{$prefix}_user` WHERE `id` = 3")->fetchColumn() === $modernHash);
 check('bcrypt ปัจจุบัน รหัสผิด → ไม่สำเร็จ', empty(\Index\Auth\Model::authenticate('modern@test.local', 'Modern-Pass-2', '127.0.0.2', ['user_agent' => 'x'])['success']));
@@ -669,30 +670,29 @@ $f = $signIn();
 $hash3 = function () use ($pdo, $prefix) {
     return $pdo->query("SELECT `password` FROM `{$prefix}_user` WHERE `id` = 3")->fetchColumn();
 };
-list($status) = $callApi('\Index\Auth\Controller', 'update', $newPassword, $e['token']);
-check('auth/update เปลี่ยนรหัสผ่านโดยไม่กรอกรหัสผ่านปัจจุบัน → 422 รหัสผ่านไม่เปลี่ยน', $status === 422 && $hash3() === $before, $status);
-list($status) = $callApi('\Index\Auth\Controller', 'update', $newPassword + ['current_password' => 'Wrong-Pass-0'], $e['token']);
-check('auth/update รหัสผ่านปัจจุบันผิด → 422 รหัสผ่านไม่เปลี่ยน', $status === 422 && $hash3() === $before, $status);
-\Gcms\LoginAttempt::clear('modern@test.local', '127.0.0.1');
-list($status, $body) = $callApi('\Index\Auth\Controller', 'update', $newPassword + ['current_password' => 'Modern-Pass-1'], $e['token']);
-check('auth/update รหัสผ่านปัจจุบันถูก → เปลี่ยนแล้ว เครื่องนี้ยังอยู่ เครื่องอื่นหลุด', $status === 200 && $hash3() !== $before
+list($status, $body) = $callApi('\Index\Auth\Controller', 'update', $newPassword, $e['token']);
+check('auth/update บันทึกรหัสผ่านใหม่โดยไม่ถามรหัสเดิม เครื่องนี้ยังอยู่ เครื่องอื่นหลุด', $status === 200
+    && \Kotchasan\Password::verify($newPassword['password'], $hash3(), '', $key)
     && $auth::getUserByToken($e['token']) !== null && $auth::getUserByToken($f['token']) === null, [$status, $body]);
 $pdo->exec("UPDATE `{$prefix}_user` SET `password` = ".$pdo->quote($before)." WHERE `id` = 3");
-// profile/save: ของตัวเองต้องกรอกรหัสผ่านปัจจุบัน · แอดมินตั้งให้คนอื่นไม่ต้อง · บัญชีโซเชียลไม่ต้อง
 $profileForm = ['id' => 3, 'username' => 'modern@test.local', 'name' => 'modern', 'password' => 'Changed-Pass-9', 'repassword' => 'Changed-Pass-9'];
+list($status, $body) = $callApi('\Index\Profile\Controller', 'save', array_merge($profileForm, ['repassword' => 'Mismatch-9']), $e['token']);
+check('profile/save รหัสผ่านยืนยันไม่ตรงกัน → แจ้งที่ช่องยืนยันและเก็บรหัสเดิม', $status === 400 && strpos($body, 'repassword') !== false && $hash3() === $before, [$status, $body]);
 list($status, $body) = $callApi('\Index\Profile\Controller', 'save', $profileForm, $e['token']);
-check('profile/save รหัสผ่านของตัวเองโดยไม่กรอกรหัสผ่านปัจจุบัน → ไม่บันทึก', $status === 400 && strpos($body, 'current_password') !== false && $hash3() === $before, [$status, $body]);
-\Gcms\LoginAttempt::clear('modern@test.local', '127.0.0.1');
-list($status, $body) = $callApi('\Index\Profile\Controller', 'save', $profileForm + ['current_password' => 'Modern-Pass-1'], $e['token']);
-check('profile/save รหัสผ่านของตัวเอง + รหัสผ่านปัจจุบันถูก → บันทึก', $status === 200 && $hash3() !== $before, [$status, $body]);
+check('profile/save สมาชิกเปลี่ยนรหัสผ่านของตัวเองโดยไม่ถามรหัสเดิม', $status === 200
+    && \Kotchasan\Password::verify($profileForm['password'], $hash3(), '', $key), [$status, $body]);
 $pdo->exec("UPDATE `{$prefix}_user` SET `password` = ".$pdo->quote($before)." WHERE `id` = 3");
 $adminPassword();
 $rootToken = $auth::authenticate('admin@test.local', 'Admin-Pass-1', '127.0.0.1', ['user_agent' => 'cli-testsecurity'])['token'] ?? '';
 list($status, $body) = $callApi('\Index\Profile\Controller', 'save', $profileForm, $rootToken);
 check('ผู้ดูแลตั้งรหัสผ่านให้สมาชิกอื่น → ไม่ต้องกรอกรหัสผ่านของสมาชิก', $status === 200 && $hash3() !== $before, [$status, $body]);
 $pdo->exec("UPDATE `{$prefix}_user` SET `password` = ".$pdo->quote($before)." WHERE `id` = 3");
-check('บัญชีโซเชียล (รหัสผ่านสุ่มที่เจ้าของไม่รู้) ไม่ต้องกรอกรหัสผ่านปัจจุบัน · บัญชีปกติต้องกรอก',
-    !$auth::needsCurrentPassword((object) ['social' => 'google']) && $auth::needsCurrentPassword((object) ['social' => 'user']));
+$adminForm = array_merge($profileForm, ['id' => 1, 'username' => 'admin@test.local', 'name' => 'admin']);
+list($status, $body) = $callApi('\Index\Profile\Controller', 'save', $adminForm, $rootToken);
+$stored = $pdo->query("SELECT `password` FROM `{$prefix}_user` WHERE `id` = 1")->fetchColumn();
+check('profile/save แอดมินเปลี่ยนรหัสผ่านของตัวเองโดยไม่ถามรหัสเดิม', $status === 200
+    && \Kotchasan\Password::verify($adminForm['password'], $stored, '', $key), [$status, $body]);
+$adminPassword();
 // ฟอร์มโปรไฟล์อยู่ต่างที่กันตามโปรเจ็ค (templates/ · admin/templates/ · app/templates/ · ธีม)
 $profileForms = array_filter(array_merge(
     [$appRoot.'templates/profile.html', $appRoot.'admin/templates/profile.html', $appRoot.'app/templates/profile.html'],
@@ -701,10 +701,10 @@ $profileForms = array_filter(array_merge(
     return is_file($file) && preg_match('#(index/profile|index/adminprofile)/save#', (string) file_get_contents($file))
         && strpos((string) file_get_contents($file), 'name="password"') !== false;
 });
-$noField = array_values(array_filter($profileForms, function ($file) {
-    return strpos((string) file_get_contents($file), 'name="current_password"') === false;
+$withOldPassword = array_values(array_filter($profileForms, function ($file) {
+    return strpos((string) file_get_contents($file), 'name="current_password"') !== false;
 }));
-check('ฟอร์มโปรไฟล์ทุกฟอร์มที่เปลี่ยนรหัสผ่านได้มีช่อง current_password', !empty($profileForms) && empty($noField), array_map('basename', array_map('dirname', $noField)));
+check('ฟอร์มโปรไฟล์ทุกฟอร์มที่เปลี่ยนรหัสผ่านได้ไม่ถามรหัสผ่านเดิม', !empty($profileForms) && empty($withOldPassword), array_map('basename', array_map('dirname', $withOldPassword)));
 // รหัสยืนยันอีเมลสุ่มจริง · ตัวจำกัดอัตราไม่เปิด session แบบไม่มี flag
 $codes = [\Index\Register\Model::newActivationCode(), \Index\Register\Model::newActivationCode()];
 check('รหัสยืนยันอีเมลเป็นค่าสุ่ม 32 ตัวฐาน 16 (ไม่ใช่ md5 ของชื่อ + เวลา)', preg_match('/^[0-9a-f]{32}$/', $codes[0]) === 1 && $codes[0] !== $codes[1]
@@ -1020,6 +1020,267 @@ if (!is_file($appRoot.'modules/export/controllers/export.php') || !method_exists
     @unlink($internalDir.'/router.php');
     @unlink($internalDir.'/hits.log');
     @rmdir($internalDir);
+}
+
+// ---------------------------------------------------------------------------
+echo "\n== U14 หมวดหมู่ของสมาชิก: ตำแหน่ง (เมื่อโปรเจ็คเพิ่มใน Gcms\\Category) หรือแผนก · หนึ่งคนหนึ่งค่า · กำหนดได้เฉพาะแอดมิน ==\n";
+$getApi = function ($class, $method, array $get, $accessToken) {
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    $_GET = $_REQUEST = $get;
+    $_COOKIE = ['auth_token' => $accessToken];
+    $response = @(new $class())->$method(new \Kotchasan\Http\Request());
+    $_GET = $_REQUEST = $_COOKIE = [];
+
+    return [$response->getStatusCode(), json_decode((string) $response->getContent(), true)];
+};
+$pdo->exec("DELETE FROM `{$prefix}_category` WHERE `type` = 'position'");
+$pdo->exec("DELETE FROM `{$prefix}_user_meta` WHERE `name` = 'position'");
+$adminPassword();
+$rootToken = $auth::authenticate('admin@test.local', 'Admin-Pass-1', '127.0.0.1', ['user_agent' => 'cli-testsecurity'])['token'] ?? '';
+$manager = $auth::authenticate('manager@test.local', 'Manager-Pass-1', '127.0.0.1', ['user_agent' => 'cli-testsecurity']);
+// ตาราง category ของ GCMS ไม่มีคอลัมน์ is_active/color (ใช้ published · module_id) และไม่มีหน้าหมวดหมู่ของสมาชิก
+if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}_category` LIKE 'is_active'")->fetch()) {
+    echo "  - ข้าม: ตาราง category ไม่มีคอลัมน์ is_active (สคีมาของ GCMS)\n";
+    goto u14_end;
+}
+// ชุดก่อนหน้าปิดบัญชี 3 ไว้ — เปิดกลับมาเป็นสมาชิกทั่วไปของชุดนี้
+$pdo->exec("UPDATE `{$prefix}_user` SET `active` = 1 WHERE `id` = 3");
+$member = $signIn();
+// ตำแหน่งเป็นชนิดที่โปรเจ็คเพิ่มเองใน Gcms\Category (ตั้งต้นมีแค่แผนก) — โปรเจ็คที่ไม่เปิด
+// ทดสอบกลไกเดียวกันกับแผนก ($cat) ส่วนที่เป็นเรื่องของช่องหมวดหมู่เพิ่มเติมตรวจเฉพาะเมื่อมีตำแหน่ง
+$hasPosition = isset(\Gcms\Category::items()['position']);
+$cat = $hasPosition ? 'position' : 'department';
+echo '  - ชนิดที่ทดสอบ: '.$cat.($hasPosition ? '' : ' (โปรเจ็คนี้ไม่ได้เพิ่มตำแหน่งใน Gcms\Category)')."\n";
+check('Category::items() มีแผนกเสมอ', isset(\Gcms\Category::items()['department']), \Gcms\Category::items());
+// แผนกตั้งต้นของตัวติดตั้งเก็บไว้คืนหลังทดสอบ
+$seedDepartments = $pdo->query("SELECT * FROM `{$prefix}_category` WHERE `type` = 'department'")->fetchAll(PDO::FETCH_ASSOC);
+$pdo->exec("DELETE FROM `{$prefix}_category` WHERE `type` = 'department'");
+$pdo->exec("DELETE FROM `{$prefix}_user_meta` WHERE `name` = 'department'");
+// เขียนผ่าน PDO ตรง ๆ ไม่ล้าง query cache ให้ (เขียนผ่าน Kotchasan ล้างเอง) — Category::init() ใช้ cacheOn()
+$flushQueryCache = function () {
+    if ($queryCache = \Kotchasan\Database::getQueryCache()) {
+        $queryCache->invalidateAll();
+    }
+};
+$flushQueryCache();
+$metaOf = function ($id) use ($pdo, $prefix, &$cat) {
+    return $pdo->query("SELECT `value` FROM `{$prefix}_user_meta` WHERE `member_id` = ".(int) $id." AND `name` = '$cat'")->fetchAll(PDO::FETCH_COLUMN);
+};
+list($status, $body) = $getApi('\Index\Profile\Controller', 'get', ['id' => 3], $rootToken);
+$data = $body['data'] ?? [];
+check('ยังไม่มีตำแหน่ง → categoryRows ว่าง ไม่มี options.category_position (ฟอร์มไม่มีช่อง) · แผนกเป็นช่องประจำ', $status === 200
+    && ($data['data']['categoryRows'] ?? null) === [] && !isset($data['options']['category_position']) && isset($data['options']['department']),
+    [$status, $data['data']['categoryRows'] ?? null, array_keys($data['options'] ?? [])]);
+list($status, $body) = $getApi('\Index\Users\Controller', 'index', [], $rootToken);
+check('ยังไม่มีรายการ → ตารางสมาชิกไม่มีคอลัมน์ '.$cat.' (columnGroups.categories)', $status === 200
+    && !in_array($cat, array_column($body['data']['columnGroups']['categories'] ?? $body['columnGroups']['categories'] ?? [], 'field'), true), $status);
+$categoryForm = [
+    'type' => $cat, '_editable_tables' => ['categories'],
+    'id' => ['1', '2', '3'],
+    // ไซต์ภาษาเดียว: ตารางส่งเฉพาะคอลัมน์ภาษาแรก
+    'th' => ['ผู้อำนวยการ', 'ครู', 'ภารโรง'],
+    'is_active' => ['1', '1', '0']
+];
+list($status, $body) = $callApi('\Index\Categories\Controller', 'save', $categoryForm, $member['token']);
+check('สมาชิกทั่วไปบันทึกหมวดหมู่ '.$cat.' → 403', $status === 403, $status);
+list($status, $body) = $callApi('\Index\Categories\Controller', 'save', $categoryForm, $manager['token']);
+$rows = $pdo->query("SELECT `category_id`, `is_active` FROM `{$prefix}_category` WHERE `type` = '$cat' GROUP BY `category_id`, `is_active` ORDER BY `category_id`")->fetchAll(PDO::FETCH_KEY_PAIR);
+check('แอดมิน (can_config) บันทึก '.$cat.' 3 รายการ สถานะตามที่เลือก (3 = ไม่ใช้งาน)', $status === 200 && $rows == ['1' => 1, '2' => 1, '3' => 0], [$status, $body, $rows]);
+$withBlank = $categoryForm;
+$withBlank['id'][] = '';
+$withBlank['th'][] = '';
+$withBlank['is_active'][] = '1';
+list($status, $body) = $callApi('\Index\Categories\Controller', 'save', $withBlank, $manager['token']);
+check('แถวว่าง (ไม่มีทั้ง ID และชื่อ) ถูกข้าม ไม่ฟ้อง error', $status === 200, [$status, $body]);
+$withoutId = $categoryForm;
+$withoutId['id'][] = '';
+$withoutId['th'][] = 'ไม่มีรหัส';
+$withoutId['is_active'][] = '1';
+list($status, $body) = $callApi('\Index\Categories\Controller', 'save', $withoutId, $manager['token']);
+check('มีชื่อแต่ไม่มี ID → Category ID is required', $status !== 200 && strpos(json_encode($body, JSON_UNESCAPED_UNICODE), 'Category ID is required') !== false, [$status, $body]);
+$pdo->exec("UPDATE `{$prefix}_category` SET `color` = '#123456' WHERE `type` = '$cat' AND `category_id` = 1");
+$flushQueryCache();
+$withoutStatus = $categoryForm;
+unset($withoutStatus['is_active']);
+list($status) = $callApi('\Index\Categories\Controller', 'save', $withoutStatus, $manager['token']);
+$rows = $pdo->query("SELECT `category_id`, `is_active` FROM `{$prefix}_category` WHERE `type` = '$cat' GROUP BY `category_id`, `is_active` ORDER BY `category_id`")->fetchAll(PDO::FETCH_KEY_PAIR);
+$colors = $pdo->query("SELECT DISTINCT `color` FROM `{$prefix}_category` WHERE `type` = '$cat' AND `category_id` = 1")->fetchAll(PDO::FETCH_COLUMN);
+check('บันทึกด้วยฟอร์มที่ไม่ส่งสถานะ/สี → สถานะและสีเดิมยังอยู่', $status === 200 && $rows == ['1' => 1, '2' => 1, '3' => 0] && $colors === ['#123456'], [$rows, $colors]);
+list($status, $body) = $getApi('\Index\Categories\Controller', 'get', ['type' => $cat], $manager['token']);
+$active = array_column($body['data']['data']['options']['data'] ?? [], 'is_active', 'id');
+check('categories/get คืน is_active ของแต่ละแถว (คอลัมน์สถานะในตาราง)', $status === 200 && $active == [1 => 1, 2 => 1, 3 => 0], [$status, $active]);
+$values = function ($options) {
+    return array_map('strval', array_column($options, 'value'));
+};
+check('Category::hasActive / activeOptions: เฉพาะที่ใช้งานอยู่', \Gcms\Category::hasActive($cat) && $values(\Gcms\Category::activeOptions($cat)) === ['1', '2']);
+$held = \Gcms\Category::activeOptions($cat, 3);
+check('activeOptions() ค่าที่ถืออยู่แต่ปิดใช้งาน → ต่อท้ายพร้อมชื่อเดิม (ไม่หายจากฟอร์ม)', $values($held) === ['1', '2', '3']
+    && strpos((string) end($held)['text'], 'ภารโรง (') === 0, $held);
+check('Category::metaText() คืนชื่อของค่าแรก · ไม่มีค่า → default', \Gcms\Category::metaText($cat, [$cat => ['2']]) !== ''
+    && \Gcms\Category::metaText($cat, [], '-') === '-' && \Gcms\Category::metaText($cat, [$cat => ['99']], '-') === '-');
+// ฟอร์มของแอดมินส่ง status/active มาด้วยเสมอ (ไม่ส่ง active = ระงับบัญชี)
+$memberForm = ['id' => 3, 'username' => 'modern@test.local', 'name' => 'modern', 'status' => '0', 'active' => '1'];
+list($status, $body) = $callApi('\Index\Profile\Controller', 'save', $memberForm + [$cat => '2'], $rootToken);
+check('แอดมินกำหนด '.$cat.' ที่ใช้งานอยู่ → บันทึก 1 ค่า', $status === 200 && $metaOf(3) === ['2'], [$status, $body, $metaOf(3)]);
+list($status, $body) = $callApi('\Index\Profile\Controller', 'save', $memberForm + [$cat => '1'], $rootToken);
+check('เปลี่ยน '.$cat.' → แทนค่าเดิม (หนึ่งคนหนึ่งค่า)', $status === 200 && $metaOf(3) === ['1'], [$status, $metaOf(3)]);
+list($status, $body) = $callApi('\Index\Profile\Controller', 'save', $memberForm + [$cat => '3'], $rootToken);
+check($cat.' ที่ปิดใช้งาน → ไม่รับ ('.$cat.': Invalid value) ค่าเดิมคงอยู่', $status === 400 && strpos($body, $cat) !== false && $metaOf(3) === ['1'], [$status, $body]);
+list($status, $body) = $callApi('\Index\Profile\Controller', 'save', $memberForm + [$cat => '99'], $rootToken);
+check($cat.' ที่ไม่มีอยู่ → ไม่รับ', $status === 400 && $metaOf(3) === ['1'], [$status, $body]);
+list($status, $body) = $callApi('\Index\Profile\Controller', 'save', $memberForm + [$cat => '2'], $member['token']);
+check('สมาชิกแก้โปรไฟล์ตัวเองพร้อม '.$cat.' → ค่าไม่เปลี่ยน', $status === 200 && $metaOf(3) === ['1'], [$status, $body, $metaOf(3)]);
+list($status, $body) = $callApi('\Index\Profile\Controller', 'save', $memberForm, $rootToken);
+check('แอดมินบันทึกฟอร์มที่ไม่มีช่อง '.$cat.' → ค่าเดิมคงอยู่', $status === 200 && $metaOf(3) === ['1'], [$status, $metaOf(3)]);
+$pdo->exec("UPDATE `{$prefix}_user_meta` SET `value` = '3' WHERE `member_id` = 3 AND `name` = '$cat'");
+list($status, $body) = $callApi('\Index\Profile\Controller', 'save', $memberForm + [$cat => '3'], $rootToken);
+check('ถือ '.$cat.' ที่ปิดใช้งานไปแล้ว แล้วบันทึกโดยไม่เปลี่ยน → ผ่าน ค่าเดิมคงอยู่', $status === 200 && $metaOf(3) === ['3'], [$status, $body]);
+list($status, $body) = $getApi('\Index\Profile\Controller', 'get', ['id' => 3], $rootToken);
+$data = $body['data'] ?? [];
+$rows = $data['data']['categoryRows'] ?? [];
+if ($hasPosition) {
+    check('profile/get: มีตำแหน่ง → categoryRows มีช่อง position (ชื่อแปลแล้ว ค่าที่ถือ) และตัวเลือก = ไม่ระบุ + ที่ใช้งาน + ตำแหน่งที่ถืออยู่', $status === 200
+        && count($rows) === 1 && ($rows[0][0]['name'] ?? '') === 'position' && ($rows[0][0]['value'] ?? '') === '3' && !isset($rows[0][0]['options'])
+        && $values($data['options']['category_position'] ?? []) === ['', '1', '2', '3'], [$status, $rows, $data['options']['category_position'] ?? null]);
+} else {
+    check('profile/get: แผนกเป็นช่องประจำ (ไม่อยู่ใน categoryRows) ตัวเลือก = ไม่ระบุ + ที่ใช้งาน + ที่ถืออยู่', $status === 200
+        && $rows === [] && $values($data['options']['department'] ?? []) === ['', '1', '2', '3'], [$status, $rows, $data['options']['department'] ?? null]);
+}
+// ตารางสมาชิก: คอลัมน์ · ตัวกรอง · ชื่อ
+$pdo->exec("INSERT INTO `{$prefix}_user_meta` (`member_id`, `name`, `value`) VALUES (5, '$cat', '2')");
+list($status, $body) = $getApi('\Index\Users\Controller', 'index', [], $rootToken);
+$result = $body['data'] ?? $body;
+check('ตารางสมาชิกส่งคอลัมน์ '.$cat.' ใน columnGroups.categories และตัวกรอง (รวมที่ปิดใช้งาน)', $status === 200
+    && in_array($cat, array_column($result['columnGroups']['categories'] ?? [], 'field'), true) && $values($result['filters'][$cat] ?? []) === ['1', '2', '3'],
+    [$status, $result['columnGroups'] ?? null, $result['filters'][$cat] ?? null]);
+list($status, $body) = $getApi('\Index\Users\Controller', 'index', [$cat => '2'], $rootToken);
+$ids = array_map('intval', array_column(($body['data'] ?? $body)['data'] ?? [], 'id'));
+check('กรอง '.$cat.'=2 → เฉพาะผู้ถือค่านั้น', $status === 200 && $ids === [5], [$status, $ids]);
+// ผู้มีอำนาจลงนาม: ชื่อตำแหน่งสำหรับพิมพ์ใต้ลายเซ็น (ก่อนล้างค่าที่ถืออยู่)
+// โปรเจ็คที่ตัดหน้าตั้งค่าหน่วยงานออก (Index\Company\Model ของตัวเองไม่มี authorized()) ข้ามข้อนี้
+if (method_exists('\Index\Company\Model', 'authorized')) {
+    $savedCompany = $cfgObj->company ?? null;
+    $cfgObj->company = ['authorized_id' => 3];
+    $signer = \Index\Company\Model::authorized();
+    if ($hasPosition) {
+        check('Company::authorized() คืน position = ชื่อตำแหน่งของผู้ลงนาม (ปิดใช้งานแล้วยังคืนชื่อเดิม)', ($signer['position'] ?? null) === 'ภารโรง', $signer);
+    } else {
+        check('ไม่มีชนิดตำแหน่ง → Company::authorized() คืน position = "" (โมดูลใช้ค่าสำรองของตัวเอง)', ($signer['position'] ?? null) === '', $signer);
+    }
+    $pdo->exec("DELETE FROM `{$prefix}_user_meta` WHERE `member_id` = 3 AND `name` = 'position'");
+    check('ผู้ลงนามที่ไม่มีตำแหน่ง → position = ""', (\Index\Company\Model::authorized()['position'] ?? null) === '');
+    $cfgObj->company = $savedCompany;
+} else {
+    echo "  - ข้ามผู้มีอำนาจลงนาม: โปรเจ็คนี้ไม่มี Index\\Company\\Model::authorized()\n";
+}
+// แผนกตรวจแบบเดียวกันเสมอ (ทุกชนิดใน Gcms\Category::items())
+$pdo->exec("DELETE FROM `{$prefix}_category` WHERE `type` = 'department'");
+$pdo->exec("DELETE FROM `{$prefix}_user_meta` WHERE `name` = 'department'");
+$pdo->exec("INSERT INTO `{$prefix}_category` (`type`, `category_id`, `language`, `topic`, `is_active`) VALUES ('department', '1', '', 'บริหาร', 1), ('department', '2', '', 'ปิดแล้ว', 0)");
+$flushQueryCache();
+list($status, $body) = $callApi('\Index\Profile\Controller', 'save', $memberForm + ['department' => '2'], $rootToken);
+$department = $pdo->query("SELECT `value` FROM `{$prefix}_user_meta` WHERE `member_id` = 3 AND `name` = 'department'")->fetchAll(PDO::FETCH_COLUMN);
+check('แผนกที่ปิดใช้งาน → ไม่รับ (department: Invalid value)', $status === 400 && strpos($body, 'department') !== false && $department === [], [$status, $body]);
+list($status, $body) = $callApi('\Index\Profile\Controller', 'save', $memberForm + ['department' => '1'], $rootToken);
+$department = $pdo->query("SELECT `value` FROM `{$prefix}_user_meta` WHERE `member_id` = 3 AND `name` = 'department'")->fetchAll(PDO::FETCH_COLUMN);
+check('แผนกที่ใช้งานอยู่ → บันทึก', $status === 200 && $department === ['1'], [$status, $body, $department]);
+list($status, $body) = $getApi('\Index\Users\Controller', 'index', [], $rootToken);
+$expectedColumns = $hasPosition ? ['department', 'position'] : ['department'];
+check('ตารางสมาชิก: คอลัมน์หมวดหมู่เรียงตาม Category::items() ('.implode(', ', $expectedColumns).') ชื่อแปลแล้ว', array_column(($body['data'] ?? $body)['columnGroups']['categories'] ?? [], 'field') === $expectedColumns
+    && (($body['data'] ?? $body)['columnGroups']['categories'][0]['label'] ?? '') !== '{LNG_Department}', ($body['data'] ?? $body)['columnGroups'] ?? null);
+// ชนิดที่โปรเจ็คเพิ่มใน Gcms\Category ได้ช่องและการตรวจเอง (คลาสลูกแทนการแก้ไฟล์)
+$extended = new class extends \Gcms\Category {
+    protected $categories = ['department' => '{LNG_Department}', 'position' => '{LNG_Position}', 'level' => 'Level'];
+};
+$pdo->exec("INSERT INTO `{$prefix}_category` (`type`, `category_id`, `language`, `topic`, `is_active`) VALUES ('level', '7', '', 'ชำนาญการ', 1)");
+$fields = $extended::memberFields(['position' => ['1']], ['department']);
+check('memberFields(): ชนิดที่เพิ่ม (level) ได้ช่อง · ยกเว้นชนิดที่ส่งใน $except · มีตัวเลือกของตัวเอง', array_column($fields, 'name') === ['position', 'level']
+    && $values($fields[1]['options']) === ['7'] && $fields[0]['value'] === '1', $fields);
+list($metas, $metaErrors) = $extended::memberValues(['level' => '7', 'position' => '1', 'department' => '99'], ['position' => ['1']]);
+check('memberValues(): ค่าใหม่ที่ใช้งานอยู่ = บันทึก · ค่าเดิม = ไม่แตะ · ไม่มีรายการนี้ = Invalid value', $metas === ['level' => ['7']]
+    && $metaErrors === ['department' => 'Invalid value'], [$metas, $metaErrors]);
+$pdo->exec("DELETE FROM `{$prefix}_category` WHERE `type` IN ('department', 'level')");
+foreach ($seedDepartments as $row) {
+    $pdo->prepare("INSERT INTO `{$prefix}_category` (`".implode('`, `', array_keys($row))."`) VALUES (".implode(', ', array_fill(0, count($row), '?')).")")->execute(array_values($row));
+}
+$pdo->exec("DELETE FROM `{$prefix}_user_meta` WHERE `name` = 'department'");
+// ลายเซ็นที่อัปโหลดก่อนเปลี่ยน stored_img_type (42.png ขณะตั้งเป็น .webp) ยังหาเจอ
+$signDir = sys_get_temp_dir().'/sectest-sign-'.getmypid().'/';
+@mkdir($signDir.'signature', 0777, true);
+file_put_contents($signDir.'signature/42.png', 'png');
+$GLOBALS['signFolder'] = str_repeat('../', substr_count(rtrim(ROOT_PATH, '/'), '/')).ltrim($signDir, '/');
+$signCompany = new class extends \Index\Company\Model {
+    protected static function dataFolder()
+    {
+        return $GLOBALS['signFolder'];
+    }
+};
+$savedImgType = $cfgObj->stored_img_type;
+$cfgObj->stored_img_type = '.webp';
+check('Company::signaturePath() หาลายเซ็นนามสกุลเดิม (42.png ขณะ stored_img_type = .webp) · ยังไม่มีไฟล์ = นามสกุลปัจจุบัน',
+    str_ends_with($signCompany::signaturePath(42), '/signature/42.png') && str_ends_with($signCompany::signaturePath(43), '/signature/43.webp'),
+    [$signCompany::signaturePath(42), $signCompany::signaturePath(43)]);
+$cfgObj->stored_img_type = $savedImgType;
+@unlink($signDir.'signature/42.png');
+@rmdir($signDir.'signature');
+@rmdir($signDir);
+$pdo->exec("DELETE FROM `{$prefix}_user_meta` WHERE `name` = 'position'");
+$pdo->exec("DELETE FROM `{$prefix}_category` WHERE `type` = 'position'");
+
+u14_end:
+
+// ---------------------------------------------------------------------------
+echo "\n== U15 ประวัติการใช้งาน: เห็นของตัวเองเท่านั้น เว้นแต่มีสิทธิ์ดูทั้งระบบ · ตั้งค่าหน่วยงานไม่ลบค่าที่ซ่อน ==\n";
+// บัญชี 3 = สมาชิกทั่วไปที่ใช้งานอยู่ (U14 ที่ข้ามได้เป็นคนเปิดไว้)
+$pdo->exec("UPDATE `{$prefix}_user` SET `active` = 1, `status` = 0, `permission` = '' WHERE `id` = 3");
+$pdo->exec("DELETE FROM `{$prefix}_logs`");
+foreach ([['demo', 'enroll', 3], ['demo', 'approve', 5], ['index', 'Save', 3], ['index', 'Delete', 5]] as [$module, $action, $actor]) {
+    \Index\Log\Model::add(0, $module, $action, 'usage fixture', $actor);
+}
+$history = function (array $query, $token) use ($getApi) {
+    list($status, $body) = $getApi('\Index\Usage\Controller', 'index', $query + ['search' => 'usage fixture', 'sort' => 'id asc'], $token);
+    $result = $body['data'] ?? [];
+
+    return [$status, array_column($result['data'] ?? [], 'log_action'), array_column($result['filters']['log_action'] ?? [], 'value')];
+};
+$member = $signIn();
+list($status, $actions, $filter) = $history([], $member['token']);
+// ตัวเลือกการกระทำมาจากประวัติทั้งหมดในขอบเขตเดียวกัน (การเข้าระบบด้านบนเพิ่ม Auth ไว้ด้วย)
+check('สมาชิกทั่วไปเห็นเฉพาะประวัติและตัวเลือกการกระทำของตัวเอง', $status === 200 && $actions === ['enroll', 'Save']
+    && in_array('enroll', $filter, true) && !in_array('approve', $filter, true) && !in_array('Delete', $filter, true), [$status, $actions, $filter]);
+list($status, $actions) = $history(['src' => 'demo'], $member['token']);
+check('สมาชิกทั่วไปเลือกโมดูล (ไม่มีโมดูลใดให้สิทธิ์ผ่าน initUsageHistoryModules) → ยังเห็นของตัวเองเท่านั้น', $status === 200 && $actions === ['enroll'], [$status, $actions]);
+list($status, $actions, $filter) = $history([], $rootToken);
+check('ผู้ดูแลสูงสุดเห็นทุกคน · ตัวเลือกการกระทำครบ', $status === 200 && $actions === ['enroll', 'approve', 'Save', 'Delete'] && !array_diff(['enroll', 'approve', 'Save', 'Delete'], $filter), [$status, $actions, $filter]);
+list($status, $actions) = $history(['src' => 'demo', 'log_action' => 'approve'], $rootToken);
+check('กรองตามโมดูลและการกระทำ (log_action)', $status === 200 && $actions === ['approve'], [$status, $actions]);
+$pdo->exec("UPDATE `{$prefix}_user` SET `permission` = ',can_view_usage_history,' WHERE `id` = 3");
+$member = $signIn();
+list($status, $actions) = $history([], $member['token']);
+check('สมาชิกที่มีสิทธิ์ can_view_usage_history เห็นทุกคน', $status === 200 && $actions === ['enroll', 'approve', 'Save', 'Delete'], [$status, $actions]);
+$savedDemo = $cfgObj->demo_mode;
+$cfgObj->demo_mode = 1;
+$pdo->exec("UPDATE `{$prefix}_user` SET `social` = 'google' WHERE `id` = 3");
+$member = $signIn();
+list($status, $actions) = $history([], $member['token']);
+check('บัญชีตัวอย่างของ demo_mode (มีสิทธิ์ดูทั้งระบบ) → ยังเห็นของตัวเองเท่านั้น', $status === 200 && $actions === ['enroll', 'Save'], [$status, $actions]);
+$cfgObj->demo_mode = $savedDemo;
+$pdo->exec("UPDATE `{$prefix}_user` SET `social` = 'user', `permission` = '' WHERE `id` = 3");
+$pdo->exec("DELETE FROM `{$prefix}_logs`");
+// company_documents = 0: data-if เอาช่องเอกสารการเงินออกจากฟอร์ม · บันทึกแล้วค่าที่กรอกไว้ก่อนต้องอยู่ครบ
+// (โปรเจ็คที่ตัดหน้าตั้งค่าหน่วยงานออกไม่มี parseCompanySettings() ข้ามข้อนี้)
+if (method_exists('\Index\Settings\Controller', 'parseCompanySettings')) {
+    $parseCompany = new ReflectionMethod('\Index\Settings\Controller', 'parseCompanySettings');
+    $parseCompany->setAccessible(true);
+    $stored = (object) ['company' => ['name' => 'เดิม', 'tax_id' => '0105500000001', 'branch' => 'สำนักงานใหญ่', 'bank_no' => '123-4-56789-0', 'authorized_id' => 3]];
+    $parseCompany->invoke(new \Index\Settings\Controller(), ['company_name' => 'โรงเรียนทดสอบ', 'company_address' => 'ที่อยู่'], $stored);
+    check('ฟอร์มที่ไม่มีช่องเอกสารการเงินและผู้ลงนาม → ค่าที่ไม่ได้ส่งมาคงเดิม · ช่องที่ส่งมาบันทึกตามปกติ',
+        $stored->company['tax_id'] === '0105500000001' && $stored->company['branch'] === 'สำนักงานใหญ่' && $stored->company['bank_no'] === '123-4-56789-0'
+        && $stored->company['authorized_id'] === 3 && $stored->company['name'] === 'โรงเรียนทดสอบ' && $stored->company['address'] === 'ที่อยู่', $stored->company);
+    $parseCompany->invoke(new \Index\Settings\Controller(), ['company_tax_id' => '', 'company_authorized_id' => '999999'], $stored);
+    check('ส่งช่องว่างมา = ล้างค่า · ผู้ลงนามที่ไม่มีในระบบ = 0', $stored->company['tax_id'] === '' && $stored->company['authorized_id'] === 0, $stored->company);
+} else {
+    echo "  - ข้ามการบันทึกค่าหน่วยงาน: โปรเจ็คนี้ไม่มี Index\\Settings\\Controller::parseCompanySettings()\n";
 }
 
 // ---------------------------------------------------------------------------
