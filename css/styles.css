@@ -185,6 +185,45 @@ a:hover {
   border: none;
   padding: 0;
 }
+/* แถวเลือกภาษาในเมนูโปรไฟล์ — ul ซ้อนใน .dropdown ul จะถูกซ่อนเป็นเมนูลอย จึงคืนให้เป็นปุ่มเรียงในแถว */
+.topbar-lang {
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.topbar-lang > span {
+  flex: 1;
+}
+.user-profile .topbar-lang ul.lang-options {
+  position: static;
+  display: flex;
+  gap: 2px;
+  opacity: 1;
+  visibility: visible;
+  max-height: none;
+  transform: none;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+}
+.topbar-lang .lang-options a {
+  padding: 2px var(--space-2);
+  border-radius: var(--border-radius, 4px);
+  font-size: 0.8125rem;
+}
+.topbar-lang .lang-options a.active {
+  background: var(--color-primary);
+  color: #fff;
+}
+/* ปุ่มสลับธีมในเมนูโปรไฟล์ ไม่มีคลาส icon- จึงจัดไอคอนกับข้อความให้เหมือนรายการอื่น */
+.user-profile a[data-component="config"] {
+  display: inline-flex;
+  gap: var(--space-1);
+  justify-content: flex-start;
+}
 .user-avatar {
   width: 36px;
   height: 36px;
@@ -443,7 +482,10 @@ a:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-image: var(--bg_image);
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.18), transparent 32%),
+    radial-gradient(circle at 88% 82%, rgba(255, 255, 255, 0.12), transparent 36%),
+    var(--bg_image);
   background-size: cover;
 }
 .auth-card {
@@ -459,7 +501,12 @@ a:hover {
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
 }
-.auth-card::before {
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.auth-form::before {
   content: "";
   position: absolute;
   top: 0px;
@@ -467,11 +514,7 @@ a:hover {
   right: 0px;
   height: 4px;
   background: var(--primary-gradient);
-}
-.auth-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
+  z-index: 1;
 }
 .auth-body {
   display: flex;
