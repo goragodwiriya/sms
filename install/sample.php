@@ -830,7 +830,7 @@ function pdfFile(array $objects, int $info): string
 
 $font = '';
 if (function_exists('imagettftext')) {
-    foreach ([$root.'/Now/css/fonts/leelawad.ttf', '/usr/share/fonts/truetype/tlwg/Garuda.ttf', '/usr/share/fonts/truetype/noto/NotoSansThai-Regular.ttf'] as $file) {
+    foreach ([$root.'/Now/css/fonts/sarabun/Sarabun-Regular.ttf', '/usr/share/fonts/truetype/tlwg/Garuda.ttf', '/usr/share/fonts/truetype/noto/NotoSansThai-Regular.ttf'] as $file) {
         if (is_file($file)) {
             $font = $file;
             break;
